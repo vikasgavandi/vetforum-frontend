@@ -1,0 +1,877 @@
+import React, {useState, useEffect} from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowUpRight,
+  User,
+  Search,
+  Menu,
+  X,
+  LayoutDashboard,
+  ShieldCheck,
+  CheckCircle,
+  MapPinned,
+  Trophy,
+  Award,
+  Calendar,
+  Clock,
+  Users,
+  Edit,
+  Heart
+} from "lucide-react";
+import { MOCK_JOBS, MOCK_POSTS, MOCK_CONTESTS } from "../services/mockDatabase";
+import { useAuth } from "../context/AuthContext";
+import { Contest } from '../types';
+import landingBG from '../images/landingBG.svg';
+import vetLogo from '../images/vetLogo.svg';
+
+
+export const LandingPage: React.FC = () => {
+  const { user, isLoading } = useAuth();
+  const featuredJobs = MOCK_JOBS.slice(0, 3);
+  const featuredBlogs = MOCK_POSTS.filter((p) => p.type === "blog").slice(0, 3);
+  const [contests, setContests] = useState<Contest[]>([]);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  
+const getAuthHeaders = () => {
+    const token = localStorage.getItem('auth_token');
+    return {
+      'Content-Type': 'application/json',
+      ...(token && { 'Authorization': `Bearer ${token}` })
+    };
+  };
+  // const filteredContests = contests.filter(c => c.status === activeTab);
+  const isAdmin = user?.role === 'admin';
+
+  useEffect(() => {
+      const fetchContests = async () => {
+        try {
+          // setIsLoading(true);
+          
+          // Use mock data if API is not ready
+            setContests(MOCK_CONTESTS);
+            // setError(null);
+            
+const API_URL = "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards";
+          
+          const token = localStorage.getItem('auth_token');
+          
+          if (!token) {
+            // setError('Please login to view contests');
+            setContests(MOCK_CONTESTS);
+            return;
+          }
+  
+          const response = await fetch(API_URL, {
+            headers: getAuthHeaders()
+          });
+          
+          if (response.status === 404) {
+            console.warn('Quiz API endpoint not implemented, using mock data');
+            setContests(MOCK_CONTESTS);
+            // setError(null);
+            return;
+          }
+          
+          if (response.status === 401) {
+            // setError('Session expired. Please login again.');
+            localStorage.removeItem('auth_token');
+            setContests(MOCK_CONTESTS);
+            return;
+          }
+          
+          if (!response.ok) {
+            throw new Error(`Failed to fetch contests: ${response.status}`);
+          }
+          
+          const data = await response.json();
+          const contestData = Array.isArray(data) ? data : data.data || [];
+          setContests(contestData);
+        } catch (err) {
+          console.error('Contest fetch error:', err);
+          // Fallback to mock data if API fails
+          setContests(MOCK_CONTESTS);
+        } finally {
+          // setIsLoading(false);
+        }
+      };
+  
+      fetchContests();
+    }, []);
+
+  // Prevent flashing "Login" if actually logged in but loading
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[#0065bd] flex items-center justify-center">
+        <div className="w-10 h-10 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="font-sans text-slate-900 bg-white">
+      {/* Hero Section */}
+      <div className="relative bg-cover bg-center h-64 w-full text-white overflow-hidden min-h-[700px]" style={{ backgroundImage: `url(${landingBG})` }}>
+        {/* Decorative Background Elements */}
+        {/* <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-white/5 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none"></div>
+        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-[#7ab84f]/20 rounded-full blur-3xl -ml-20 -mb-20 pointer-events-none"></div> */}
+
+        {/* Glassmorphism Navbar */}
+        <nav className="relative z-20 flex flex-col md:flex-row items-center justify-between px-4 md:px-8 py-6 md:py-8 max-w-7xl mx-auto gap-4 w-full md:rounded-none rounded-2xl md:rounded-none mx-4 md:mx-auto">
+
+          {/* Logo Area */}
+          {/* <div className="flex items-center gap-2">
+             <div className="bg-white p-1.5 rounded-lg">
+                <img src={vetLogo} alt="VET FORUM INDIA Logo" className="w-8 h-8" />
+             </div>
+             <span className="font-bold text-xl tracking-tight leading-none">VET FORUM<br/><span className="text-[#7ab84f]">INDIA</span></span>
+          </div> */}
+
+          {/* Menu Pill */}
+          <div className="hidden md:flex items-center space-x-1 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl px-6 py-2 shadow-xl">
+            <Link
+              to="/"
+              className="px-5 py-2 rounded-xl bg-white/10 text-white text-sm transition-all"
+            >
+              Home
+            </Link>
+            <Link
+              to="/feed"
+              className="px-5 py-2 rounded-xl hover:bg-white/10 text-white/90 hover:text-white text-sm font-medium transition-all"
+            >
+              Feed
+            </Link>
+            <Link
+              to="/announcements"
+              className="px-5 py-2 rounded-xl hover:bg-white/10 text-white/90 hover:text-white text-sm font-medium transition-all"
+            >
+              Announcement
+            </Link>
+            <Link
+              to="/jobs"
+              className="px-5 py-2 rounded-xl hover:bg-white/10 text-white/90 hover:text-white text-sm font-medium transition-all"
+            >
+              Job Alert
+            </Link>
+            <Link
+              to="/"
+              className="px-5 py-2 rounded-xl hover:bg-white/10 text-white/90 hover:text-white text-sm font-medium transition-all"
+            >
+              About US
+            </Link>
+          </div>
+
+          {/* Mobile Menu Icon */}
+          <div className="md:hidden absolute top-6 right-4 z-30">
+            <button 
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="p-2 text-white hover:bg-white/10 rounded-lg transition-colors"
+            >
+              {isMobileMenuOpen ? <X size={28} /> : <Menu size={28} />}
+            </button>
+          </div>
+
+          {/* Auth Pill */}
+          <div className="hidden md:flex items-center space-x-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl px-6 py-2 shadow-xl">
+            {user ? (
+              <>
+                <Link
+                  to="/dashboard"
+                  className="flex items-center space-x-2 text-sm font-bold text-white hover:text-[#7ab84f] transition-colors"
+                >
+                  <LayoutDashboard size={18} />
+                  <span>Dashboard</span>
+                </Link>
+                <div className="w-px h-6 bg-white/20"></div>
+                <Link to="/profile">
+                  <img
+                    src={user.avatar || "https://i.pravatar.cc/150"}
+                    alt="Profile"
+                    className="w-8 h-8 rounded-full border-2 border-white/50 object-cover"
+                  />
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/register"
+                  className="text-sm font-bold text-white hover:text-[#7ab84f] transition-colors"
+                >
+                  Register
+                </Link>
+                <div className="w-px h-4 bg-white/20"></div>
+                <Link
+                  to="/login"
+                  className="flex items-center gap-2 text-sm font-bold text-white hover:text-[#7ab84f] transition-colors"
+                >
+                  Login <User size={18} />
+                </Link>
+              </>
+            )}
+          </div>
+        </nav>
+
+        {/* Mobile Menu Dropdown */}
+        {isMobileMenuOpen && (
+          <div className="md:hidden absolute top-20 left-4 right-4 bg-white/10 backdrop-blur-md border border-white/20 z-20 shadow-xl rounded-2xl">
+            <div className="flex flex-col px-4 py-4 space-y-2">
+              <Link
+                to="/"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="px-4 py-2 rounded-lg text-white font-medium hover:bg-white/10 transition-colors"
+              >
+                Home
+              </Link>
+              <Link
+                to="/feed"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="px-4 py-2 rounded-lg text-white/90 font-medium hover:bg-white/10 hover:text-white transition-colors"
+              >
+                Feed
+              </Link>
+              <Link
+                to="/announcements"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="px-4 py-2 rounded-lg text-white/90 font-medium hover:bg-white/10 hover:text-white transition-colors"
+              >
+                Announcements
+              </Link>
+              <Link
+                to="/jobs"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="px-4 py-2 rounded-lg text-white/90 font-medium hover:bg-white/10 hover:text-white transition-colors"
+              >
+                Job Alert
+              </Link>
+              <Link
+                to="/"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="px-4 py-2 rounded-lg text-white/90 font-medium hover:bg-white/10 hover:text-white transition-colors"
+              >
+                About US
+              </Link>
+              <div className="border-t border-white/20 pt-2 mt-2">
+                {user ? (
+                  <>
+                    <Link
+                      to="/dashboard"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2 rounded-lg text-white font-medium hover:bg-white/10 transition-colors"
+                    >
+                      <LayoutDashboard size={18} />
+                      Dashboard
+                    </Link>
+                    <Link
+                      to="/profile"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2 rounded-lg text-white font-medium hover:bg-white/10 transition-colors"
+                    >
+                      <img
+                        src={user.avatar || "https://i.pravatar.cc/150"}
+                        alt="Profile"
+                        className="w-6 h-6 rounded-full object-cover border border-white/50"
+                      />
+                      Profile
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      to="/register"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="block px-4 py-2 rounded-lg text-white font-medium hover:bg-white/10 transition-colors"
+                    >
+                      Register
+                    </Link>
+                    <Link
+                      to="/login"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2 rounded-lg text-white font-medium hover:bg-white/10 transition-colors"
+                    >
+                      <User size={18} />
+                      Login
+                    </Link>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Hero Content */}
+        {/* <div className="relative z-10 max-w-7xl mx-auto px-8 pt-12 pb-32 flex flex-col md:flex-row items-center">
+            <div className="md:w-1/2 space-y-8">
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/20 bg-white/10 text-white text-xs font-bold uppercase tracking-wider mb-2 backdrop-blur-sm">
+                    <span className="w-2 h-2 rounded-full bg-[#7ab84f]"></span> Discover New Updates
+                </div>
+                <h1 className="text-5xl md:text-7xl font-bold leading-tight">
+                    Future of <br/>
+                    <span className="text-[#7ab84f]">Veterinary</span> Care
+                </h1>
+                <p className="text-blue-100 text-lg max-w-lg leading-relaxed">
+                    Join India's largest network of veterinary professionals. Connect, share knowledge, find jobs, and grow your practice.
+                </p>
+                <div className="pt-4 flex flex-wrap gap-4">
+                     {user ? (
+                        <Link to="/dashboard" className="px-8 py-4 bg-[#7ab84f] text-white rounded-xl font-bold hover:bg-[#6ca545] transition-all shadow-lg shadow-green-900/20 flex items-center gap-2">
+                            Go to Dashboard <ArrowUpRight size={20}/>
+                        </Link>
+                     ) : (
+                        <Link to="/register" className="px-8 py-4 bg-[#7ab84f] text-white rounded-xl font-bold hover:bg-[#6ca545] transition-all shadow-lg shadow-green-900/20 flex items-center gap-2">
+                            Get Started Now <ArrowUpRight size={20}/>
+                        </Link>
+                     )}
+                     <button className="px-8 py-4 bg-white/10 border border-white/20 text-white rounded-xl font-bold hover:bg-white/20 transition-all backdrop-blur-sm">
+                        Learn More
+                     </button>
+                </div>
+                
+                <div className="flex items-center gap-4 pt-4 text-sm font-medium text-blue-200">
+                    <div className="flex -space-x-2">
+                        {[1,2,3,4].map(i => (
+                            <img key={i} src={`https://i.pravatar.cc/100?u=${i+20}`} className="w-8 h-8 rounded-full border-2 border-[#0065bd]" alt="User"/>
+                        ))}
+                    </div>
+                    <p>Trusted by 2,000+ Vets</p>
+                </div>
+            </div>
+            
+            <div className="md:w-1/2 relative mt-16 md:mt-0 h-[450px] w-full flex items-center justify-center">
+                 <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-white/10 rounded-full blur-[80px]"></div>
+                 <div className="relative z-10 w-full max-w-md bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl p-6 shadow-2xl transform rotate-3 hover:rotate-0 transition-all duration-500">
+                     <div className="flex items-center gap-4 mb-6">
+                         <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center">
+                             <img src={vetLogo} alt="VET FORUM INDIA Logo" className="w-8 h-8" />
+                         </div>
+                         <div>
+                             <h3 className="font-bold text-lg text-white">Vet Forum India</h3>
+                             <p className="text-blue-200 text-xs">Community Highlights</p>
+                         </div>
+                     </div>
+                     <div className="space-y-4">
+                         <div className="bg-white/10 rounded-xl p-4 border border-white/10 flex items-center gap-4">
+                             <div className="bg-[#7ab84f] p-3 rounded-lg text-white"><CheckCircle size={20}/></div>
+                             <div>
+                                 <p className="font-bold text-white text-sm">New Job Openings</p>
+                                 <p className="text-blue-200 text-xs">3 new positions added today</p>
+                             </div>
+                         </div>
+                         <div className="bg-white/10 rounded-xl p-4 border border-white/10 flex items-center gap-4">
+                             <div className="bg-orange-500 p-3 rounded-lg text-white"><User size={20}/></div>
+                             <div>
+                                 <p className="font-bold text-white text-sm">New Member Joined</p>
+                                 <p className="text-blue-200 text-xs">Dr. Sarah Connor joined the forum</p>
+                             </div>
+                         </div>
+                     </div>
+                 </div>
+            </div>
+        </div> */}
+      </div>
+
+      {/* Featured Articles Section */}
+      <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-16 py-24">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-12 gap-4">
+          <div>
+            {/* <h2 className="text-sm font-bold text-[#0065bd] uppercase mb-2 tracking-wider">Knowledge Base</h2> */}
+            <h3 className="text-3xl md:text-4xl font-bold text-slate-900">Blogs </h3>
+          </div>
+          <Link
+            to="/blogs"
+            className="text-slate-500 hover:text-[#0065bd] font-bold flex items-center gap-2 transition-colors text-sm md:text-base"
+          >
+            View all blogs <ArrowUpRight size={18} />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8">
+          {featuredBlogs.map((blog, i) => (
+            <div
+              key={blog.id}
+              className="group cursor-pointer p-4 bg-white border border-slate-200 rounded-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+            >
+              <div className="overflow-hidden rounded-2xl mb-4 aspect-[4/3] shadow-md relative">
+                <img
+                  src={
+                    blog.imageUrl ||
+                    `https://images.unsplash.com/photo-1576201836106-db1758fd1c97?q=80&w=800&auto=format&fit=crop&random=${i}`
+                  }
+                  alt="Article"
+                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                />
+                <div className="absolute inset-0 bg-black/10 group-hover:bg-black/0 transition-colors"></div>
+              </div>
+              <div className="text-xs font-bold text-[#7ab84f] mb-2 uppercase tracking-wide">
+                Veterinary Medicine
+              </div>
+              <h4 className="text-xl font-bold text-slate-900 mb-3 group-hover:text-[#0065bd] transition-colors leading-snug">
+                {blog.title || "Advances in Veterinary Surgery"}
+              </h4>
+              <p className="text-slate-500 text-sm line-clamp-2 mb-4 leading-relaxed">
+                {blog.content}
+              </p>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-500 text-xs">
+                  {blog.authorName.charAt(0)}
+                </div>
+                <div className="text-xs">
+                  <p className="font-bold text-slate-900">{blog.authorName}</p>
+                  <p className="text-slate-400">
+                    {new Date(blog.createdAt).toLocaleDateString()}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ))}
+          {featuredBlogs.length === 0 &&
+            [1, 2, 3].map((i) => (
+              <div key={i} className="animate-pulse">
+                <div className="bg-slate-200 h-48 rounded-2xl mb-4"></div>
+                <div className="bg-slate-200 h-4 w-24 rounded mb-2"></div>
+                <div className="bg-slate-200 h-6 w-3/4 rounded mb-2"></div>
+                <div className="bg-slate-200 h-4 w-full rounded"></div>
+              </div>
+            ))}
+        </div>
+      </div>
+
+      {/* Featured feed Section */}
+      <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-16 py-24">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-12 gap-4">
+          <div>
+            {/* <h2 className="text-sm font-bold text-[#0065bd] uppercase mb-2 tracking-wider">Knowledge Base</h2> */}
+            <h3 className="text-3xl md:text-4xl font-bold text-slate-900">Feeds </h3>
+          </div>
+          <Link
+            to="/blogs"
+            className="text-slate-500 hover:text-[#0065bd] font-bold flex items-center gap-2 transition-colors text-sm md:text-base"
+          >
+            View all feeds <ArrowUpRight size={18} />
+          </Link>
+        </div>
+
+        <div className="flex flex-col gap-4 md:gap-8 pb-4">
+          {featuredBlogs.map((blog, i) => (
+            <div
+              key={blog.id}
+              className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 w-full md:h-[290px] cursor-pointer p-4 bg-white border border-slate-200 rounded-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+            >
+              <div className="overflow-hidden rounded-2xl mb-4  shadow-md relative">
+                <img
+                  src={
+                    blog.imageUrl ||
+                    `https://images.unsplash.com/photo-1576201836106-db1758fd1c97?q=80&w=800&auto=format&fit=crop&random=${i}`
+                  }
+                  alt="Article"
+                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                />
+                <div className="absolute inset-0 bg-black/10 group-hover:bg-black/0 transition-colors"></div>
+              </div>
+              <div>
+                <div className="text-xs font-bold text-[#7ab84f] mb-2 uppercase tracking-wide">
+                  Veterinary Medicine
+                </div>
+                <h4 className="text-xl font-bold text-slate-900 mb-3 group-hover:text-[#0065bd] transition-colors leading-snug">
+                  {blog.title || "Advances in Veterinary Surgery"}
+                </h4>
+                <p className="text-slate-500 text-sm line-clamp-2 mb-4 leading-relaxed">
+                  {blog.content}
+                </p>
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-500 text-xs">
+                    {blog.authorName.charAt(0)}
+                  </div>
+                  <div className="text-xs">
+                    <p className="font-bold text-slate-900">
+                      {blog.authorName}
+                    </p>
+                    <p className="text-slate-400">
+                      {new Date(blog.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+          {featuredBlogs.length === 0 &&
+            [1, 2, 3].map((i) => (
+              <div key={i} className="animate-pulse">
+                <div className="bg-slate-200 h-48 rounded-2xl mb-4"></div>
+                <div className="bg-slate-200 h-4 w-24 rounded mb-2"></div>
+                <div className="bg-slate-200 h-6 w-3/4 rounded mb-2"></div>
+                <div className="bg-slate-200 h-4 w-full rounded"></div>
+              </div>
+            ))}
+        </div>
+      </div>
+
+      {/* Book Appointment Section - Only for logged in users */}
+      {user && (
+        <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-16 py-12 md:py-16">
+          <h3 className="text-xl md:text-2xl font-bold text-slate-900 mb-6 md:mb-8">Book Appointment</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+            {[
+              {
+                id: 1,
+                name: "Dr. Shruti Kedia",
+                specialization: "Small Animal Surgery",
+                rating: 4.8,
+                reviews: 124,
+                availability: "Next Available",
+                image: "https://i.pravatar.cc/150?u=1"
+              },
+              {
+                id: 2,
+                name: "Dr. Mahammadk",
+                specialization: "Veterinary Medicine", 
+                rating: 4.9,
+                reviews: 89,
+                availability: "Next Available",
+                image: "https://i.pravatar.cc/150?u=2"
+              },
+              {
+                id: 3,
+                name: "Dr. Greenwood",
+                specialization: "Emergency Care",
+                rating: 4.7,
+                reviews: 156,
+                availability: "Next Available",
+                image: "https://i.pravatar.cc/150?u=3"
+              }
+            ].map((doctor) => (
+              <div key={doctor.id} className="bg-white border border-slate-200 rounded-2xl p-4 md:p-6 hover:shadow-lg transition-all">
+                <div className="flex flex-col md:flex-row items-start md:items-center gap-3 md:gap-4 mb-4">
+                  <img 
+                    src={doctor.image} 
+                    alt={doctor.name}
+                    className="w-12 h-12 md:w-16 md:h-16 rounded-full object-cover"
+                  />
+                  <div className="flex-1 w-full">
+                    <h4 className="font-bold text-slate-900 text-sm md:text-base">{doctor.name}</h4>
+                    <p className="text-xs md:text-sm text-slate-500">{doctor.specialization}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <div className="flex items-center gap-1">
+                        {[...Array(5)].map((_, i) => (
+                          <span key={i} className={`text-xs ${i < Math.floor(doctor.rating) ? 'text-yellow-400' : 'text-slate-300'}`}>★</span>
+                        ))}
+                      </div>
+                      <span className="text-xs text-slate-500">({doctor.reviews})</span>
+                    </div>
+                  </div>
+                  <Heart className="w-5 h-5 text-slate-300 hover:text-red-500 cursor-pointer" />
+                </div>
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-2 md:gap-0 mt-4">
+                  <span className="text-xs md:text-sm text-green-600 font-medium">{doctor.availability}</span>
+                  <button className="bg-green-600 text-white px-4 py-2 rounded-lg text-xs md:text-sm font-medium hover:bg-green-700 transition-colors w-full md:w-auto">
+                    Book Now
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Announcements Section - Only for logged in users */}
+      {user && (
+        <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-16 py-12 md:py-16">
+          <h3 className="text-xl md:text-2xl font-bold text-slate-900 mb-6 md:mb-8">Announcements</h3>
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 md:p-8">
+            <div className="flex flex-col md:flex-row items-start gap-4 md:gap-6">
+              <div className="w-16 h-16 md:w-20 md:h-20 bg-blue-50 rounded-2xl flex items-center justify-center flex-shrink-0">
+                <div className="w-10 h-10 md:w-12 md:h-12 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold text-base md:text-lg">
+                  A
+                </div>
+              </div>
+              <div className="flex-1 w-full">
+                <h4 className="text-lg md:text-xl font-bold text-slate-900 mb-2 md:mb-3">Announcements</h4>
+                <p className="text-sm md:text-base text-slate-600 leading-relaxed mb-3 md:mb-4 line-clamp-3 md:line-clamp-none">
+                  The rise of RESTful APIs has been met by a rise in tools for creating, testing, and managing them. 
+                  Whether you're an API newbie or an expert, we've put together a comprehensive list of the best REST API tools 
+                  to help you build your next project. From design and development to testing and monitoring, 
+                  these tools will help you create robust, scalable APIs that meet your users' needs.
+                </p>
+                <div className="flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-4 text-xs md:text-sm text-slate-500">
+                  <span>Posted 2 hours ago</span>
+                  <span className="hidden md:inline">•</span>
+                  <span>By Admin</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quiz/Contests Section */}
+      <div className="px-4 md:px-8 lg:px-16 py-24 bg-[#6EB04F30]">
+          <h3 className="text-2xl md:text-3xl font-bold text-slate-900 max-w-7xl mx-auto mb-12">
+                Quizz
+              </h3>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 max-w-7xl mx-auto px-0 md:px-8 ">
+              {
+                (contests.map((contest) => (
+                    <div key={contest.id} className="bg-slate-50 p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between h-full hover:shadow-md transition-shadow relative group">
+                        
+                        {/* Admin Edit Button */}
+                        {isAdmin && (
+                            <button 
+                                // onClick={() => handleOpenEdit(contest)}
+                                className="absolute top-4 right-4 p-2 bg-slate-100 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-full transition-colors opacity-0 group-hover:opacity-100 z-10"
+                                title="Edit Contest"
+                            >
+                                <Edit size={16} />
+                            </button>
+                        )}
+
+                    <div>
+                        <div className="flex justify-between items-start mb-4 pr-10">
+                            <h3 className="text-lg font-bold text-slate-800 w-full leading-tight">{contest.title}</h3>
+                            <span className={`text-xs font-bold px-3 py-1 rounded-full uppercase flex items-center gap-1 absolute top-6 right-6 group-hover:opacity-0 transition-opacity
+                                ${contest.status === 'live' ? 'bg-red-100 text-red-600 animate-pulse' : 
+                                contest.status === 'upcoming' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'}`}>
+                                {contest.status === 'live' && <span className="w-2 h-2 rounded-full bg-red-600"></span>}
+                                {contest.status}
+                            </span>
+                        </div>
+                        
+                        <p className="text-sm text-slate-500 mb-6 font-medium">{contest.category}</p>
+                        <p className="text-sm text-slate-600 mb-6 line-clamp-2">Comprehensive assessment covering surgical procedures, anesthesia protocols, and post-operative care.</p>
+
+                        <div className="grid grid-cols-2 gap-y-3 gap-x-4 mb-6 text-sm text-slate-600">
+                            <div className="flex items-center gap-2">
+                                <span className="bg-orange-100 text-orange-600 p-1 rounded"><Award size={14}/></span>
+                                Intermediate
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <span className="bg-yellow-100 text-yellow-600 p-1 rounded"><Award size={14}/></span>
+                                {contest.credits}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Calendar size={16} className="text-green-600"/>
+                                {contest.date}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Clock size={16} className="text-green-600"/>
+                                {contest.duration}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Users size={16} className="text-blue-500"/>
+                                {contest.participants} vets
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Trophy size={16} className="text-yellow-500"/>
+                                {contest.prize}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl p-4 flex justify-between items-center mt-auto border border-slate-100">
+                        <span className="text-xl font-bold text-slate-700">₹{contest.price}</span>
+                        <button className={`px-6 py-2 rounded-lg font-semibold text-sm transition-colors
+                            ${contest.status === 'completed' 
+                                ? 'bg-slate-200 text-slate-500 cursor-not-allowed' 
+                                : 'bg-green-600 text-white hover:bg-green-700 shadow-md'}`}>
+                            {contest.status === 'completed' ? 'Closed' : contest.status === 'live' ? 'Join Live' : 'Register'}
+                        </button>
+                    </div>
+                </div>
+            ))
+          )}
+        </div>
+      </div>
+      
+      {/* Featured Job Openings (Public View) */}
+      <div className="bg-[#006CB51A] py-24 px-4 md:px-8 lg:px-16">
+        <div className="max-w-7xl mx-auto px-0 md:px-8">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-12 gap-4">
+            <div>
+              <h3 className="text-2xl md:text-3xl font-bold text-slate-900">
+                Featured Job Openings
+              </h3>
+              <p className="text-slate-500 mt-2 text-sm md:text-base">
+                Find your next career opportunity in veterinary medicine.
+              </p>
+            </div>
+            <Link
+              to="/jobs"
+              className="px-6 py-3 bg-white border border-slate-200 text-[#0065bd] font-bold rounded-xl hover:bg-slate-50 hover:border-[#0065bd] flex items-center gap-2 transition-all shadow-sm text-sm md:text-base"
+            >
+              View all Jobs <ArrowUpRight size={18} />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+            {featuredJobs.map((job) => (
+              <div
+                key={job.id}
+                className="bg-white border border-slate-200 p-8 rounded-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group"
+              >
+                <div className="flex justify-between items-start mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-blue-50 text-[#0065bd] flex items-center justify-center font-bold text-xl group-hover:bg-[#0065bd] group-hover:text-white transition-colors">
+                    {job.organization.charAt(0)}
+                  </div>
+                  <span className="bg-green-50 text-green-700 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wide">
+                    {job.type}
+                  </span>
+                </div>
+
+                <h4 className="font-bold text-lg text-slate-900 mb-1 group-hover:text-[#0065bd] transition-colors">
+                  {job.title}
+                </h4>
+                <p className="font-medium text-slate-500 text-sm mb-6">
+                  {job.organization}
+                </p>
+
+                <div className="space-y-2 mb-6">
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <span className="font-bold text-slate-400">EXP:</span>{" "}
+                    {job.experience}
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <span className="font-bold text-slate-400">LOC:</span>{" "}
+                    {job.location}
+                  </div>
+                </div>
+
+                <div className="pt-6 border-t border-slate-50 flex justify-between items-center">
+                  <span className="text-xs text-slate-400 font-medium">
+                    2 days ago
+                  </span>
+                  <button className="text-[#0065bd] text-sm font-bold hover:underline">
+                    Apply Now
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Blue Bottom CTA Section */}
+      {/* <div className="bg-[#0065bd] py-24 relative overflow-hidden">
+        <div className="absolute top-0 left-0 w-full h-full overflow-hidden opacity-10 pointer-events-none">
+          <svg
+            viewBox="0 0 1440 320"
+            className="absolute bottom-0 w-full text-white fill-current"
+          >
+            <path
+              fillOpacity="1"
+              d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,112C672,96,768,96,864,112C960,128,1056,160,1152,160C1248,160,1344,128,1392,112L1440,96L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"
+            ></path>
+          </svg>
+        </div>
+
+        <div className="max-w-4xl mx-auto px-8 text-center relative z-10">
+          <h2 className="text-3xl md:text-5xl font-bold text-white mb-6 leading-tight">
+            Get our stories delivered From <br /> us to your inbox weekly.
+          </h2>
+          <p className="text-blue-100 text-sm md:text-base max-w-xl mx-auto mb-10 leading-relaxed opacity-80">
+            Get a response tomorrow if you submit by 9pm today. If we received
+            after 9pm will get a reponse the following day.
+          </p>
+        </div>
+      </div> */}
+
+      {/* Footer */}
+      <footer className="bg-gradient-to-r from-blue-50 via-white to-green-50 border-t border-slate-200 pt-16 md:pt-20 pb-8">
+        <div className="max-w-7xl mx-auto px-4 md:px-8">
+          {/* Main Footer Content */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 md:gap-12 mb-12">
+            {/* Brand Section */}
+            <div className="flex flex-col">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-11 h-11 bg-gradient-to-br from-blue-600 to-green-600 rounded-xl flex items-center justify-center">
+                  <span className="text-white font-bold text-xl">V</span>
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">VET FORUM</h3>
+                  <p className="text-xs text-green-600 font-semibold">INDIA</p>
+                </div>
+              </div>
+              <p className="text-sm text-slate-600 leading-relaxed mb-6">
+                India's leading veterinary community connecting professionals and pet owners through innovation and care.
+              </p>
+              {/* Social Media Icons */}
+              <div className="flex gap-3">
+                {/* Facebook */}
+                <a href="#" className="w-10 h-10 rounded-lg bg-blue-100 hover:bg-blue-600 text-blue-600 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="Facebook">
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                </a>
+                {/* Twitter/X */}
+                <a href="#" className="w-10 h-10 rounded-lg bg-slate-100 hover:bg-slate-900 text-slate-900 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="Twitter">
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>
+                </a>
+                {/* Instagram */}
+                <a href="#" className="w-10 h-10 rounded-lg bg-gradient-to-r from-pink-100 to-purple-100 hover:from-pink-600 hover:to-purple-600 text-pink-600 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="Instagram">
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C8.74 0 8.333.015 7.053.072 5.775.132 4.905.333 4.117.626c-.798.310-1.473.823-2.003 1.353-.53.53-1.042 1.205-1.352 2.003-.297.784-.500 1.657-.556 2.935C.017 8.333 0 8.74 0 12s.015 3.667.072 4.947c.056 1.277.259 2.148.556 2.932.31.802.822 1.469 1.353 2.002.53.53 1.205 1.039 2.002 1.353.784.296 1.655.499 2.932.556C8.333 23.988 8.74 24 12 24s3.667-.015 4.947-.072c1.277-.057 2.148-.26 2.932-.556.802-.309 1.469-.822 2.003-1.352.53-.53 1.039-1.205 1.353-2.002.297-.784.499-1.655.556-2.932.057-1.28.072-1.687.072-4.947s-.015-3.667-.072-4.947c-.057-1.277-.259-2.148-.556-2.933-.309-.802-.822-1.469-1.352-2.002-.53-.53-1.205-1.042-2.002-1.353-.784-.296-1.655-.499-2.932-.556C15.667.017 15.26 0 12 0zm0 2.16c3.203 0 3.585.009 4.849.070 1.171.054 1.805.244 2.227.408.562.217.96.477 1.382.896.419.42.679.819.896 1.381.164.422.355 1.056.41 2.223.061 1.265.07 1.645.07 4.849 0 3.203-.009 3.583-.07 4.849-.054 1.171-.244 1.805-.408 2.227-.217.562-.477.96-.896 1.382-.42.419-.819.679-1.381.896-.422.164-1.056.355-2.223.41-1.265.061-1.645.07-4.849.07-3.203 0-3.583-.009-4.849-.07-1.171-.054-1.805-.244-2.227-.408-.562-.217-.96-.477-1.382-.896-.419-.42-.679-.819-.896-1.381-.164-.422-.355-1.056-.41-2.223-.061-1.265-.07-1.645-.07-4.849 0-3.203.009-3.583.07-4.849.054-1.171.244-1.805.408-2.227.217-.562.477-.96.896-1.382.42-.419.819-.679 1.381-.896.422-.164 1.056-.355 2.223-.41 1.266-.061 1.646-.07 4.849-.07zm0 3.678c-3.405 0-6.162 2.76-6.162 6.162 0 3.405 2.76 6.162 6.162 6.162 3.405 0 6.162-2.76 6.162-6.162 0-3.405-2.76-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm4.915-10.87c-.796 0-1.44.645-1.44 1.44s.645 1.44 1.44 1.44c.795 0 1.44-.645 1.44-1.44s-.645-1.44-1.44-1.44z"/></svg>
+                </a>
+                {/* LinkedIn */}
+                <a href="#" className="w-10 h-10 rounded-lg bg-blue-100 hover:bg-blue-700 text-blue-700 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="LinkedIn">
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/></svg>
+                </a>
+              </div>
+            </div>
+
+            {/* For Veterinary Doctors */}
+            <div>
+              <h4 className="text-sm font-bold text-slate-900 mb-6 flex items-center gap-2">
+                <div className="w-1 h-4 bg-gradient-to-b from-blue-600 to-green-600 rounded"></div>
+                For Vets
+              </h4>
+              <ul className="space-y-3">
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Online Consultations</Link></li>
+                <li><Link to="/blogs" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Publish Articles</Link></li>
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Professional Profile</Link></li>
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Interact with Peers</Link></li>
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Job Opportunities</Link></li>
+              </ul>
+            </div>
+
+            {/* For Pet Owners */}
+            <div>
+              <h4 className="text-sm font-bold text-slate-900 mb-6 flex items-center gap-2">
+                <div className="w-1 h-4 bg-gradient-to-b from-blue-600 to-green-600 rounded"></div>
+                For Pet Owners
+              </h4>
+              <ul className="space-y-3">
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-green-600 transition-colors font-medium">Find Vets</Link></li>
+                <li><Link to="/blogs" className="text-sm text-slate-600 hover:text-green-600 transition-colors font-medium">Expert Articles</Link></li>
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-green-600 transition-colors font-medium">Health Guides</Link></li>
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-green-600 transition-colors font-medium">Community Blogs</Link></li>
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-green-600 transition-colors font-medium">Pet Care Tips</Link></li>
+              </ul>
+            </div>
+
+            {/* Company Links */}
+            <div>
+              <h4 className="text-sm font-bold text-slate-900 mb-6 flex items-center gap-2">
+                <div className="w-1 h-4 bg-gradient-to-b from-blue-600 to-green-600 rounded"></div>
+                Company
+              </h4>
+              <ul className="space-y-3">
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">About Us</Link></li>
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Contact Us</Link></li>
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Privacy Policy</Link></li>
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Terms & Conditions</Link></li>
+                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Blog</Link></li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Divider & Bottom Section */}
+          <div className="border-t border-slate-200 pt-8">
+            <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+              <p className="text-xs text-slate-500">
+                © 2024 Vet Forum India. All rights reserved. Empowering veterinary professionals & pet owners across India.
+              </p>
+              <div className="flex gap-6 text-xs text-slate-500">
+                <Link to="/" className="hover:text-blue-600 transition-colors font-medium">Privacy</Link>
+                <Link to="/" className="hover:text-blue-600 transition-colors font-medium">Terms</Link>
+                <Link to="/" className="hover:text-blue-600 transition-colors font-medium">Sitemap</Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};

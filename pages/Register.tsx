@@ -1,0 +1,494 @@
+import React, { useState, useRef } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { ShieldCheck, Upload, CheckCircle } from "lucide-react";
+import { UserRole, VetType } from "../types";
+import vetLogo from '../images/vetLogo.svg';
+
+export const Register: React.FC = () => {
+  const navigate = useNavigate();
+  const { register } = useAuth();
+
+  // Step Management
+  const [role, setRole] = useState<"veterinarian" | "non-veterinarian" | null>(
+    null
+  );
+  const [vetType, setVetType] = useState<VetType | null>(null);
+
+  // Form Data
+  const [formData, setFormData] = useState({
+    firstName: "",
+    lastName: "",
+    dob: "",
+    email: "",
+    mobile: "",
+    state: "",
+    country: "",
+    password: "",
+    confirmPassword: "",
+
+    // Student Fields
+    year: "1st",
+    college: "",
+    university: "",
+    studentId: "",
+
+    // Vet Fields
+    vetRegNo: "",
+    qualification: "",
+
+    document: null as File | null,
+  });
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+        const selectedFile = e.target.files[0];
+        setFormData(prev => ({ ...prev, document: selectedFile }));
+    }
+};
+
+const triggerFileInput = () => {
+    fileInputRef.current?.click();
+};
+
+  const handleInputChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  ) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // Basic validation
+    if (formData.password !== formData.confirmPassword) {
+      alert("Passwords do not match");
+      return;
+    }
+
+    // Construct User Object
+    const newUser = {
+      firstName: formData.firstName,
+      lastName: formData.lastName,
+      email: formData.email,
+      mobile: formData.mobile,
+      //   dob: formData.dob,
+      //   location: `${formData.state}, ${formData.country}`,
+      state: formData.state,
+      password: formData.password,
+      confirmPassword: formData.confirmPassword,
+      isVeterinarian: role === "veterinarian" ? true : false,
+      //   role: role === 'veterinarian' ? UserRole.VET : UserRole.USER,
+
+      // Vet specific
+      vetType: vetType || undefined,
+      yearOfStudy:
+        role === "veterinarian" && vetType === VetType.STUDENT
+          ? formData.year
+          : undefined,
+      college:
+        role === "veterinarian" && vetType === VetType.STUDENT
+          ? formData.college
+          : undefined,
+      university:
+        role === "veterinarian" && vetType === VetType.STUDENT
+          ? formData.university
+          : undefined,
+      studentId:
+        role === "veterinarian" && vetType === VetType.STUDENT
+          ? formData.studentId
+          : undefined,
+
+      vetRegNo:
+        role === "veterinarian" && vetType === VetType.GRADUATED
+          ? formData.vetRegNo
+          : undefined,
+      qualification:
+        role === "veterinarian" && vetType === VetType.GRADUATED
+          ? formData.qualification
+          : undefined,
+
+        document: role === "veterinarian" ? formData.document : undefined,
+
+      //   isApproved: false // Requires admin approval
+    };
+
+    const isRegistered = await register(newUser);
+    if (isRegistered) {
+      navigate("/");
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex bg-white">
+      {/* Left Sidebar */}
+      <div className="hidden md:flex w-1/3 bg-[#0065bd] flex-col justify-between p-12 text-white">
+        <div>
+          <div className="w-32 h-32 bg-white rounded-full flex items-center justify-center p-3 mb-6">
+            {/* <ShieldCheck className="text-[#0065bd]" size={40} /> */}
+            <img src={vetLogo} />
+          </div>
+          <h1 className="text-4xl font-bold mb-4">
+            Join
+            <br />
+            Vet Forum
+            <br />
+            India
+          </h1>
+          <p className="text-blue-100 text-lg">
+            Connect, Learn and Grow with the largest veterinary community.
+          </p>
+        </div>
+        <div className="text-sm text-blue-200">
+          © 2024 Vet Connect Pro. All rights reserved.
+        </div>
+      </div>
+
+      {/* Right Form Area */}
+      <div className="flex-1 overflow-y-auto h-screen p-8 md:p-16">
+        <div className="max-w-2xl mx-auto">
+          <div className="flex justify-between items-center mb-8">
+            <h2 className="text-3xl font-bold text-slate-800">
+              Create Account
+            </h2>
+            <Link
+              to="/login"
+              className="text-[#0065bd] font-medium hover:underline"
+            >
+              Sign In
+            </Link>
+          </div>
+
+          <form onSubmit={handleRegister} className="space-y-6">
+            {/* Common Fields */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-600">
+                  First Name
+                </label>
+                <input
+                  type="text"
+                  name="firstName"
+                  required
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                  onChange={handleInputChange}
+                  placeholder="Enter your first name"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-600">
+                  Last Name
+                </label>
+                <input
+                  type="text"
+                  name="lastName"
+                  required
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                  onChange={handleInputChange}
+                  placeholder="Enter your last name"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-600">
+                  Date of Birth
+                </label>
+                <input
+                  type="date"
+                  name="dob"
+                  required
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                  onChange={handleInputChange}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-600">
+                  Mobile No
+                </label>
+                <input
+                  type="tel"
+                  name="mobile"
+                  required
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                  onChange={handleInputChange}
+                  placeholder="+91"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-slate-600">
+                Email Address
+              </label>
+              <input
+                type="email"
+                name="email"
+                required
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                onChange={handleInputChange}
+                placeholder="name@example.com"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-600">
+                  State
+                </label>
+                <input
+                  type="text"
+                  name="state"
+                  required
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                  onChange={handleInputChange}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-600">
+                  Country
+                </label>
+                <input
+                  type="text"
+                  name="country"
+                  required
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                  onChange={handleInputChange}
+                />
+              </div>
+            </div>
+
+            <hr className="border-slate-100" />
+
+            {/* Role Question */}
+            <div className="space-y-3">
+              <label className="text-base font-bold text-slate-800">
+                Are you a Veterinarian?
+              </label>
+              <div className="flex gap-4">
+                <button
+                  type="button"
+                  onClick={() => setRole("veterinarian")}
+                  className={`flex-1 py-3 px-4 rounded-xl border-2 font-semibold transition-all flex items-center justify-center gap-2
+                                ${
+                                  role === "veterinarian"
+                                    ? "border-[#0065bd] bg-blue-50 text-[#0065bd]"
+                                    : "border-slate-200 text-slate-500 hover:bg-slate-50"
+                                }`}
+                >
+                  <CheckCircle
+                    size={18}
+                    className={
+                      role === "veterinarian" ? "opacity-100" : "opacity-0"
+                    }
+                  />
+                  Yes, I am
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRole("non-veterinarian")}
+                  className={`flex-1 py-3 px-4 rounded-xl border-2 font-semibold transition-all flex items-center justify-center gap-2
+                                ${
+                                  role === "non-veterinarian"
+                                    ? "border-[#0065bd] bg-blue-50 text-[#0065bd]"
+                                    : "border-slate-200 text-slate-500 hover:bg-slate-50"
+                                }`}
+                >
+                  <CheckCircle
+                    size={18}
+                    className={
+                      role === "non-veterinarian" ? "opacity-100" : "opacity-0"
+                    }
+                  />
+                  No
+                </button>
+              </div>
+            </div>
+
+            {/* Veterinarian Specifics */}
+            {role === "veterinarian" && (
+              <div className="bg-slate-50 p-6 rounded-xl border border-slate-200 space-y-6 animate-in fade-in">
+                <div className="space-y-3">
+                  <label className="text-sm font-bold text-slate-700">
+                    Are you a Student or Graduated?
+                  </label>
+                  <div className="flex gap-4">
+                    <button
+                      type="button"
+                      onClick={() => setVetType(VetType.STUDENT)}
+                      className={`px-4 py-2 rounded-lg text-sm font-medium border ${
+                        vetType === VetType.STUDENT
+                          ? "bg-[#0065bd] text-white border-[#0065bd]"
+                          : "bg-white text-slate-600 border-slate-300"
+                      }`}
+                    >
+                      Student
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVetType(VetType.GRADUATED)}
+                      className={`px-4 py-2 rounded-lg text-sm font-medium border ${
+                        vetType === VetType.GRADUATED
+                          ? "bg-[#0065bd] text-white border-[#0065bd]"
+                          : "bg-white text-slate-600 border-slate-300"
+                      }`}
+                    >
+                      Graduated
+                    </button>
+                  </div>
+                </div>
+
+                {vetType === VetType.STUDENT && (
+                  <>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">
+                        Current Year
+                      </label>
+                      <select
+                        name="year"
+                        className="w-full bg-white border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                        onChange={handleInputChange}
+                      >
+                        <option>1st Year</option>
+                        <option>2nd Year</option>
+                        <option>3rd Year</option>
+                        <option>4th Year</option>
+                        <option>Final Year</option>
+                        <option>Internship</option>
+                      </select>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">
+                        College Name
+                      </label>
+                      <input
+                        type="text"
+                        name="college"
+                        className="w-full bg-white border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                        onChange={handleInputChange}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">
+                        University
+                      </label>
+                      <input
+                        type="text"
+                        name="university"
+                        className="w-full bg-white border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                        onChange={handleInputChange}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">
+                        Student ID Number
+                      </label>
+                      <input
+                        type="text"
+                        name="studentId"
+                        className="w-full bg-white border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                        onChange={handleInputChange}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {vetType === VetType.GRADUATED && (
+                  <>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">
+                        Degree / Qualification
+                      </label>
+                      <input
+                        type="text"
+                        name="qualification"
+                        placeholder="e.g. BVSc & AH"
+                        className="w-full bg-white border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                        onChange={handleInputChange}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">
+                        Veterinary Registration / IVC Number
+                      </label>
+                      <input
+                        type="text"
+                        name="vetRegNo"
+                        className="w-full bg-white border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                        onChange={handleInputChange}
+                      />
+                    </div>
+                  </>
+                )}
+
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-600">
+                    Proof Document Upload
+                  </label>
+                  <p className="text-xs text-slate-400 mb-2">
+                    Attach valid proof (Student ID, Marks Card, Degree
+                    Certificate, etc.)
+                  </p>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                    className="hidden"
+                    accept=".pdf,.jpg,.jpeg,.png" // Optional: limit file types
+                  />
+                  <div 
+        onClick={triggerFileInput}
+        className={`border-2 border-dashed rounded-lg p-6 flex flex-col items-center justify-center transition-colors cursor-pointer
+            ${formData.document ? 'border-green-500 bg-green-50' : 'border-slate-300 bg-white hover:border-[#0065bd] hover:text-[#0065bd] text-slate-500'}`}
+    >
+        <Upload size={24} className="mb-2" />
+        <span className="text-sm">
+            {formData.document ? `Selected: ${formData.document.name}` : 'Click to upload document'}
+        </span>
+    </div>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-600">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  name="password"
+                  required
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                  onChange={handleInputChange}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-600">
+                  Confirm Password
+                </label>
+                <input
+                  type="password"
+                  name="confirmPassword"
+                  required
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
+                  onChange={handleInputChange}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-4 bg-[#7ab84f] hover:bg-[#6ca545] text-white font-bold rounded-xl transition-all shadow-lg mt-6 text-lg"
+            >
+              Sign Up
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
