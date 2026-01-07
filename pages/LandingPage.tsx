@@ -20,15 +20,15 @@ import {
 } from "lucide-react";
 import { MOCK_JOBS, MOCK_POSTS, MOCK_CONTESTS } from "../services/mockDatabase";
 import { useAuth } from "../context/AuthContext";
-import { Contest } from '../types';
+import { Contest, Job } from '../types';
 import landingBG from '../images/landingBG.svg';
 import vetLogo from '../images/vetLogo.svg';
 
 
 export const LandingPage: React.FC = () => {
   const { user, isLoading } = useAuth();
-  const featuredJobs = MOCK_JOBS.slice(0, 3);
-  const featuredBlogs = MOCK_POSTS.filter((p) => p.type === "blog").slice(0, 3);
+  const [featuredJobs, setFeaturedJobs] = useState<Job[]>([]);
+  const [featuredBlogs, setFeaturedBlogs] = useState<any[]>([]);
   const [contests, setContests] = useState<Contest[]>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
@@ -43,60 +43,75 @@ const getAuthHeaders = () => {
   const isAdmin = user?.role === 'admin';
 
   useEffect(() => {
-      const fetchContests = async () => {
-        try {
-          // setIsLoading(true);
-          
-          // Use mock data if API is not ready
-            setContests(MOCK_CONTESTS);
-            // setError(null);
-            
-const API_URL = "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards";
-          
-          const token = localStorage.getItem('auth_token');
-          
-          if (!token) {
-            // setError('Please login to view contests');
-            setContests(MOCK_CONTESTS);
-            return;
-          }
-  
-          const response = await fetch(API_URL, {
-            headers: getAuthHeaders()
-          });
-          
-          if (response.status === 404) {
-            console.warn('Quiz API endpoint not implemented, using mock data');
-            setContests(MOCK_CONTESTS);
-            // setError(null);
-            return;
-          }
-          
-          if (response.status === 401) {
-            // setError('Session expired. Please login again.');
-            localStorage.removeItem('auth_token');
-            setContests(MOCK_CONTESTS);
-            return;
-          }
-          
-          if (!response.ok) {
-            throw new Error(`Failed to fetch contests: ${response.status}`);
-          }
-          
+    const fetchData = async () => {
+      // Fetch contests
+      try {
+        const isAdmin = user?.role === 'admin';
+        const quizAPI = isAdmin 
+          ? "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards"
+          : "https://vetforumindia.com/api/vetforumindia/v1/quiz/available";
+        
+        const response = await fetch(quizAPI, {
+          headers: getAuthHeaders()
+        });
+        
+        if (response.ok) {
           const data = await response.json();
           const contestData = Array.isArray(data) ? data : data.data || [];
-          setContests(contestData);
-        } catch (err) {
-          console.error('Contest fetch error:', err);
-          // Fallback to mock data if API fails
+          if (contestData.length > 0) {
+            setContests(contestData);
+          } else {
+            setContests(MOCK_CONTESTS);
+          }
+        } else {
           setContests(MOCK_CONTESTS);
-        } finally {
-          // setIsLoading(false);
         }
-      };
-  
-      fetchContests();
-    }, []);
+      } catch (err) {
+        console.error('Contest fetch error:', err);
+        setContests(MOCK_CONTESTS);
+      }
+
+      // Fetch blogs
+      try {
+        const blogsResponse = await fetch("https://vetforumindia.com/api/vetforumindia/v1/blogs");
+        if (blogsResponse.ok) {
+          const blogsData = await blogsResponse.json();
+          const blogs = Array.isArray(blogsData) ? blogsData : blogsData.data || [];
+          if (blogs.length > 0) {
+            setFeaturedBlogs(blogs.slice(0, 3));
+          } else {
+            setFeaturedBlogs(MOCK_POSTS.filter((p) => p.type === "blog").slice(0, 3));
+          }
+        } else {
+          setFeaturedBlogs(MOCK_POSTS.filter((p) => p.type === "blog").slice(0, 3));
+        }
+      } catch (err) {
+        console.error('Blogs fetch error:', err);
+        setFeaturedBlogs(MOCK_POSTS.filter((p) => p.type === "blog").slice(0, 3));
+      }
+
+      // Fetch jobs
+      try {
+        const jobsResponse = await fetch("https://vetforumindia.com/api/vetforumindia/v1/jobs");
+        if (jobsResponse.ok) {
+          const jobsData = await jobsResponse.json();
+          const jobs = Array.isArray(jobsData) ? jobsData : jobsData.data || [];
+          if (jobs.length > 0) {
+            setFeaturedJobs(jobs.slice(0, 3));
+          } else {
+            setFeaturedJobs(MOCK_JOBS.slice(0, 3));
+          }
+        } else {
+          setFeaturedJobs(MOCK_JOBS.slice(0, 3));
+        }
+      } catch (err) {
+        console.error('Jobs fetch error:', err);
+        setFeaturedJobs(MOCK_JOBS.slice(0, 3));
+      }
+    };
+
+    fetchData();
+  }, [user]);
 
   // Prevent flashing "Login" if actually logged in but loading
   if (isLoading) {
@@ -110,13 +125,13 @@ const API_URL = "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards
   return (
     <div className="font-sans text-slate-900 bg-white">
       {/* Hero Section */}
-      <div className="relative bg-cover bg-center h-64 w-full text-white overflow-hidden min-h-[700px]" style={{ backgroundImage: `url(${landingBG})` }}>
+      <div className="relative bg-cover bg-center bg-no-repeat h-64 w-full text-white overflow-hidden min-h-[700px] md:bg-center bg-top max-[550px]:min-h-[250px]" style={{ backgroundImage: `url(${landingBG})` }}>
         {/* Decorative Background Elements */}
         {/* <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-white/5 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none"></div>
         <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-[#7ab84f]/20 rounded-full blur-3xl -ml-20 -mb-20 pointer-events-none"></div> */}
 
         {/* Glassmorphism Navbar */}
-        <nav className="relative z-20 flex flex-col md:flex-row items-center justify-between px-4 md:px-8 py-6 md:py-8 max-w-7xl mx-auto gap-4 w-full md:rounded-none rounded-2xl md:rounded-none mx-4 md:mx-auto">
+        <nav className="relative z-20 flex flex-col md:flex-row items-center justify-between px-4 md:px-8 py-6 md:py-8 max-w-7xl mx-auto gap-4 w-full">
 
           {/* Logo Area */}
           {/* <div className="flex items-center gap-2">
@@ -417,12 +432,12 @@ const API_URL = "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards
               </p>
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-500 text-xs">
-                  {blog.authorName.charAt(0)}
+                  {(blog.authorName || 'A').charAt(0)}
                 </div>
                 <div className="text-xs">
-                  <p className="font-bold text-slate-900">{blog.authorName}</p>
+                  <p className="font-bold text-slate-900">{blog.authorName || 'Anonymous'}</p>
                   <p className="text-slate-400">
-                    {new Date(blog.createdAt).toLocaleDateString()}
+                    {new Date(blog.createdAt || Date.now()).toLocaleDateString()}
                   </p>
                 </div>
               </div>
@@ -484,14 +499,14 @@ const API_URL = "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards
                 </p>
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-500 text-xs">
-                    {blog.authorName.charAt(0)}
+                    {(blog.authorName || 'A').charAt(0)}
                   </div>
                   <div className="text-xs">
                     <p className="font-bold text-slate-900">
-                      {blog.authorName}
+                      {blog.authorName || 'Anonymous'}
                     </p>
                     <p className="text-slate-400">
-                      {new Date(blog.createdAt).toLocaleDateString()}
+                      {new Date(blog.createdAt || Date.now()).toLocaleDateString()}
                     </p>
                   </div>
                 </div>
@@ -608,82 +623,84 @@ const API_URL = "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards
       )}
 
       {/* Quiz/Contests Section */}
-      <div className="px-4 md:px-8 lg:px-16 py-24 bg-[#6EB04F30]">
-          <h3 className="text-2xl md:text-3xl font-bold text-slate-900 max-w-7xl mx-auto mb-12">
-                Quizz
-              </h3>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 max-w-7xl mx-auto px-0 md:px-8 ">
-              {
-                (contests.map((contest) => (
-                    <div key={contest.id} className="bg-slate-50 p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between h-full hover:shadow-md transition-shadow relative group">
-                        
-                        {/* Admin Edit Button */}
-                        {isAdmin && (
-                            <button 
-                                // onClick={() => handleOpenEdit(contest)}
-                                className="absolute top-4 right-4 p-2 bg-slate-100 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-full transition-colors opacity-0 group-hover:opacity-100 z-10"
-                                title="Edit Contest"
-                            >
-                                <Edit size={16} />
-                            </button>
-                        )}
+      {contests.length > 0 && (
+        <div className="px-4 md:px-8 lg:px-16 py-24 bg-[#6EB04F30]">
+            <h3 className="text-2xl md:text-3xl font-bold text-slate-900 max-w-7xl mx-auto mb-12">
+                  Quizz
+                </h3>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 max-w-7xl mx-auto px-0 md:px-8 ">
+                {
+                  (contests.map((contest) => (
+                      <div key={contest.id} className="bg-slate-50 p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between h-full hover:shadow-md transition-shadow relative group">
+                          
+                          {/* Admin Edit Button */}
+                          {isAdmin && (
+                              <button 
+                                  // onClick={() => handleOpenEdit(contest)}
+                                  className="absolute top-4 right-4 p-2 bg-slate-100 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-full transition-colors opacity-0 group-hover:opacity-100 z-10"
+                                  title="Edit Contest"
+                              >
+                                  <Edit size={16} />
+                              </button>
+                          )}
 
-                    <div>
-                        <div className="flex justify-between items-start mb-4 pr-10">
-                            <h3 className="text-lg font-bold text-slate-800 w-full leading-tight">{contest.title}</h3>
-                            <span className={`text-xs font-bold px-3 py-1 rounded-full uppercase flex items-center gap-1 absolute top-6 right-6 group-hover:opacity-0 transition-opacity
-                                ${contest.status === 'live' ? 'bg-red-100 text-red-600 animate-pulse' : 
-                                contest.status === 'upcoming' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'}`}>
-                                {contest.status === 'live' && <span className="w-2 h-2 rounded-full bg-red-600"></span>}
-                                {contest.status}
-                            </span>
-                        </div>
-                        
-                        <p className="text-sm text-slate-500 mb-6 font-medium">{contest.category}</p>
-                        <p className="text-sm text-slate-600 mb-6 line-clamp-2">Comprehensive assessment covering surgical procedures, anesthesia protocols, and post-operative care.</p>
+                      <div>
+                          <div className="flex justify-between items-start mb-4 pr-10">
+                              <h3 className="text-lg font-bold text-slate-800 w-full leading-tight">{contest.title}</h3>
+                              <span className={`text-xs font-bold px-3 py-1 rounded-full uppercase flex items-center gap-1 absolute top-6 right-6 group-hover:opacity-0 transition-opacity
+                                  ${contest.status === 'live' ? 'bg-red-100 text-red-600 animate-pulse' : 
+                                  contest.status === 'upcoming' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'}`}>
+                                  {contest.status === 'live' && <span className="w-2 h-2 rounded-full bg-red-600"></span>}
+                                  {contest.status}
+                              </span>
+                          </div>
+                          
+                          <p className="text-sm text-slate-500 mb-6 font-medium">{contest.category}</p>
+                          <p className="text-sm text-slate-600 mb-6 line-clamp-2">Comprehensive assessment covering surgical procedures, anesthesia protocols, and post-operative care.</p>
 
-                        <div className="grid grid-cols-2 gap-y-3 gap-x-4 mb-6 text-sm text-slate-600">
-                            <div className="flex items-center gap-2">
-                                <span className="bg-orange-100 text-orange-600 p-1 rounded"><Award size={14}/></span>
-                                Intermediate
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <span className="bg-yellow-100 text-yellow-600 p-1 rounded"><Award size={14}/></span>
-                                {contest.credits}
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Calendar size={16} className="text-green-600"/>
-                                {contest.date}
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Clock size={16} className="text-green-600"/>
-                                {contest.duration}
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Users size={16} className="text-blue-500"/>
-                                {contest.participants} vets
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Trophy size={16} className="text-yellow-500"/>
-                                {contest.prize}
-                            </div>
-                        </div>
-                    </div>
+                          <div className="grid grid-cols-2 gap-y-3 gap-x-4 mb-6 text-sm text-slate-600">
+                              <div className="flex items-center gap-2">
+                                  <span className="bg-orange-100 text-orange-600 p-1 rounded"><Award size={14}/></span>
+                                  Intermediate
+                              </div>
+                              <div className="flex items-center gap-2">
+                                  <span className="bg-yellow-100 text-yellow-600 p-1 rounded"><Award size={14}/></span>
+                                  {contest.credits}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                  <Calendar size={16} className="text-green-600"/>
+                                  {contest.date}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                  <Clock size={16} className="text-green-600"/>
+                                  {contest.duration}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                  <Users size={16} className="text-blue-500"/>
+                                  {contest.participants} vets
+                              </div>
+                              <div className="flex items-center gap-2">
+                                  <Trophy size={16} className="text-yellow-500"/>
+                                  {contest.prize}
+                              </div>
+                          </div>
+                      </div>
 
-                    <div className="bg-white rounded-xl p-4 flex justify-between items-center mt-auto border border-slate-100">
-                        <span className="text-xl font-bold text-slate-700">₹{contest.price}</span>
-                        <button className={`px-6 py-2 rounded-lg font-semibold text-sm transition-colors
-                            ${contest.status === 'completed' 
-                                ? 'bg-slate-200 text-slate-500 cursor-not-allowed' 
-                                : 'bg-green-600 text-white hover:bg-green-700 shadow-md'}`}>
-                            {contest.status === 'completed' ? 'Closed' : contest.status === 'live' ? 'Join Live' : 'Register'}
-                        </button>
-                    </div>
-                </div>
-            ))
-          )}
+                      <div className="bg-white rounded-xl p-4 flex justify-between items-center mt-auto border border-slate-100">
+                          <span className="text-xl font-bold text-slate-700">₹{contest.price}</span>
+                          <button className={`px-6 py-2 rounded-lg font-semibold text-sm transition-colors
+                              ${contest.status === 'completed' 
+                                  ? 'bg-slate-200 text-slate-500 cursor-not-allowed' 
+                                  : 'bg-green-600 text-white hover:bg-green-700 shadow-md'}`}>
+                              {contest.status === 'completed' ? 'Closed' : contest.status === 'live' ? 'Join Live' : 'Register'}
+                          </button>
+                      </div>
+                  </div>
+              ))
+            )}
+          </div>
         </div>
-      </div>
+      )}
       
       
       {/* Featured Job Openings (Public View) */}
@@ -786,12 +803,13 @@ const API_URL = "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards
             {/* Brand Section */}
             <div className="flex flex-col">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-11 h-11 bg-gradient-to-br from-blue-600 to-green-600 rounded-xl flex items-center justify-center">
+                {/* <div className="w-11 h-11 bg-gradient-to-br from-blue-600 to-green-600 rounded-xl flex items-center justify-center">
                   <span className="text-white font-bold text-xl">V</span>
-                </div>
+                </div> */}
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900">VET FORUM</h3>
-                  <p className="text-xs text-green-600 font-semibold">INDIA</p>
+                  {/* <h3 className="text-lg font-bold text-slate-900">VET FORUM</h3>
+                  <p className="text-xs text-green-600 font-semibold">INDIA</p> */}
+                  <img src={vetLogo} alt="VET FORUM INDIA" className="h-16 w-auto" />
                 </div>
               </div>
               <p className="text-sm text-slate-600 leading-relaxed mb-6">

@@ -21,7 +21,7 @@ export const Login: React.FC = () => {
     if (success) {
       navigate('/');
     } else {
-      alert('Login failed. Please try "admin@vetconnect.com" or "sarah@vetconnect.com"');
+      alert('Login failed. Please try "admin@vetconnect.com"');
     }
   };
 
@@ -71,7 +71,7 @@ export const Login: React.FC = () => {
 
                 {/* Role Toggle for Demo purposes */}
                 <div className="flex bg-white/10 p-1 rounded-lg">
-                    {[UserRole.USER, UserRole.VET, UserRole.ADMIN].map((r) => (
+                    {[UserRole.USER, UserRole.VET].map((r) => (
                         <button
                             key={r}
                             type="button"
