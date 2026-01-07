@@ -1,28 +1,33 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { UserRole, Availability } from '../types';
-import { Save, User as UserIcon, Briefcase, Calendar, MapPin, Mail, Phone, Clock, Plus, Trash2, Camera } from 'lucide-react';
+import { Save, User as UserIcon, Briefcase, Calendar, MapPin, Mail, Phone, Clock, Plus, Trash2, Camera, Upload } from 'lucide-react';
 
 export const Profile: React.FC = () => {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, fetchProfile } = useAuth();
   const [activeTab, setActiveTab] = useState<'personal' | 'professional' | 'availability'>('personal');
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string>('');
+  const [success, setSuccess] = useState<string>('');
+  const [showPhotoOptions, setShowPhotoOptions] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   // Form State
   const [formData, setFormData] = useState({
-    firstName: user?.firstName || '',
-    lastName: user?.lastName || '',
-    phone: user?.phone || '',
-    location: user?.location || '',
-    bio: user?.bio || '',
-    currentPosition: user?.currentPosition || '',
-    specialization: user?.specialization || '',
-    qualification: user?.qualification || '',
-    designation: user?.designation || '',
-    experience: user?.experience || '',
-    fee: user?.fee || 0,
-    availability: user?.availability || [
+    firstName: '',
+    lastName: '',
+    mobile: '',
+    state: '',
+    bio: '',
+    currentPosition: '',
+    specialization: '',
+    qualification: '',
+    designation: '',
+    experience: '',
+    fee: 0,
+    availability: [
       { day: 'Mon', isAvailable: true, slots: [{ start: '09:00', end: '17:00' }] },
       { day: 'Tue', isAvailable: true, slots: [{ start: '09:00', end: '17:00' }] },
       { day: 'Wed', isAvailable: true, slots: [{ start: '09:00', end: '17:00' }] },
@@ -32,6 +37,25 @@ export const Profile: React.FC = () => {
       { day: 'Sun', isAvailable: false, slots: [] },
     ]
   });
+
+  useEffect(() => {
+    if (user) {
+      setFormData({
+        firstName: user.firstName || '',
+        lastName: user.lastName || '',
+        mobile: user.mobile || '',
+        state: user.state || '',
+        bio: user.bio || '',
+        currentPosition: user.currentPosition || '',
+        specialization: user.specialization || '',
+        qualification: user.qualification || '',
+        designation: user.designation || '',
+        experience: user.experience || '',
+        fee: user.fee || 0,
+        availability: user.availability || formData.availability
+      });
+    }
+  }, [user]);
 
   if (!user) return null;
 
@@ -59,31 +83,108 @@ export const Profile: React.FC = () => {
     setFormData(prev => ({ ...prev, availability: newAvailability }));
   };
 
+  const handlePhotoUpload = async (file: File) => {
+    const base64 = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.readAsDataURL(file);
+    });
+
+    const result = await updateUser({ profilePhoto: base64 });
+    if (result.success) {
+      setSuccess('Profile photo updated successfully!');
+      setTimeout(() => setSuccess(''), 3000);
+    } else {
+      setError(result.error || 'Photo update failed');
+    }
+    setShowPhotoOptions(false);
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      handlePhotoUpload(e.target.files[0]);
+    }
+  };
+
   const handleSave = async () => {
     setIsSaving(true);
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 800));
-    updateUser(formData);
+    setError('');
+    setSuccess('');
+    
+    const result = await updateUser({
+      firstName: formData.firstName,
+      lastName: formData.lastName,
+      mobile: formData.mobile,
+      state: formData.state,
+      bio: formData.bio
+    });
+    
+    if (result.success) {
+      setSuccess('Profile updated successfully!');
+      setTimeout(() => setSuccess(''), 3000);
+    } else {
+      setError(result.error || 'Update failed');
+    }
+    
     setIsSaving(false);
-    alert('Profile updated successfully!');
   };
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Header Card */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 flex flex-col md:flex-row items-center md:items-start gap-8 relative overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 flex flex-col md:flex-row items-center md:items-start gap-8 relative">
         <div className="absolute top-0 left-0 w-full h-24 bg-gradient-to-r from-green-600 to-green-500 z-0"></div>
         
         <div className="relative z-10 flex flex-col items-center">
           <div className="relative">
              <img 
-               src={user.avatar || "https://i.pravatar.cc/150"} 
+               src={user.profilePhoto || user.avatar || "https://i.pravatar.cc/150"} 
                alt="Profile" 
                className="w-32 h-32 rounded-full border-4 border-white shadow-md object-cover bg-white" 
              />
-             <button className="absolute bottom-2 right-2 bg-slate-800 text-white p-2 rounded-full hover:bg-slate-700 transition-colors shadow-sm">
+             <button 
+               onClick={() => setShowPhotoOptions(!showPhotoOptions)}
+               className="absolute bottom-2 right-2 bg-slate-800 text-white p-2 rounded-full hover:bg-slate-700 transition-colors shadow-sm"
+             >
                 <Camera size={16} />
              </button>
+             {showPhotoOptions && (
+               <div className="absolute top-full right-0 mt-2 bg-white rounded-lg shadow-lg border border-slate-200 py-2 z-50 min-w-[140px]">
+                 <button
+                   onClick={() => {
+                     cameraInputRef.current?.click();
+                     setShowPhotoOptions(false);
+                   }}
+                   className="w-full px-4 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-sm"
+                 >
+                   <Camera size={16} /> Open Camera
+                 </button>
+                 <button
+                   onClick={() => {
+                     fileInputRef.current?.click();
+                     setShowPhotoOptions(false);
+                   }}
+                   className="w-full px-4 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-sm"
+                 >
+                   <Upload size={16} /> Upload Photo
+                 </button>
+               </div>
+             )}
+             <input
+               ref={fileInputRef}
+               type="file"
+               accept="image/*"
+               onChange={handleFileSelect}
+               className="hidden"
+             />
+             <input
+               ref={cameraInputRef}
+               type="file"
+               accept="image/*"
+               capture="user"
+               onChange={handleFileSelect}
+               className="hidden"
+             />
           </div>
           <div className="mt-4 text-center">
              <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide
@@ -98,20 +199,10 @@ export const Profile: React.FC = () => {
            <h1 className="text-3xl font-bold text-slate-800">{user.firstName} {user.lastName}</h1>
            <div className="text-slate-500 mt-2 flex flex-col md:flex-row items-center md:items-start gap-2 md:gap-6 text-sm">
               <span className="flex items-center gap-2"><Mail size={14}/> {user.email}</span>
-              {formData.location && <span className="flex items-center gap-2"><MapPin size={14}/> {formData.location}</span>}
-              {formData.phone && <span className="flex items-center gap-2"><Phone size={14}/> {formData.phone}</span>}
+              {formData.state && <span className="flex items-center gap-2"><MapPin size={14}/> {formData.state}</span>}
+              {formData.mobile && <span className="flex items-center gap-2"><Phone size={14}/> {formData.mobile}</span>}
            </div>
            <p className="mt-4 text-slate-600 max-w-2xl">{formData.bio || "No bio added yet."}</p>
-        </div>
-
-        <div className="relative z-10 pt-12">
-            <button 
-                onClick={handleSave} 
-                disabled={isSaving}
-                className="bg-green-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-green-700 transition-all flex items-center gap-2 shadow-lg shadow-green-600/20 disabled:opacity-50"
-            >
-                {isSaving ? 'Saving...' : <><Save size={18}/> Save Changes</>}
-            </button>
         </div>
       </div>
 
@@ -168,37 +259,34 @@ export const Profile: React.FC = () => {
                         <input type="email" value={user.email} disabled className="w-full bg-slate-100 border border-slate-200 rounded-lg p-2.5 text-slate-500 cursor-not-allowed"/>
                      </div>
                      <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-500 uppercase">Phone Number</label>
-                        <input type="tel" name="phone" value={formData.phone} onChange={handleInputChange} className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-green-500"/>
+                        <label className="text-xs font-bold text-slate-500 uppercase">Mobile Number</label>
+                        <input type="tel" name="mobile" value={formData.mobile} onChange={handleInputChange} className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-green-500"/>
+                     </div>
+                     <div className="space-y-2">
+                        <label className="text-xs font-bold text-slate-500 uppercase">State</label>
+                        <input type="text" name="state" value={formData.state} onChange={handleInputChange} className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-green-500"/>
                      </div>
                  </div>
-
                  <div className="space-y-4">
-                     <h3 className="font-bold text-slate-800 border-b border-slate-100 pb-2">Additional Details</h3>
+                     <h3 className="font-bold text-slate-800 border-b border-slate-100 pb-2">About</h3>
                      <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-500 uppercase">Location</label>
-                        <input type="text" name="location" value={formData.location} onChange={handleInputChange} className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-green-500" placeholder="City, Country"/>
-                     </div>
-                     
-                     {user.role === UserRole.USER && (
-                         <div className="space-y-2">
-                            <label className="text-xs font-bold text-slate-500 uppercase">Current Position</label>
-                            <select name="currentPosition" value={formData.currentPosition} onChange={handleInputChange} className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-green-500">
-                                <option value="">Select Position</option>
-                                <option value="Student">Student</option>
-                                <option value="Working Professional">Working Professional</option>
-                                <option value="Pet Owner">Pet Owner</option>
-                                <option value="Clinician">Clinician</option>
-                            </select>
-                         </div>
-                     )}
-
-                     <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-500 uppercase">About Me</label>
-                        <textarea name="bio" value={formData.bio} onChange={handleInputChange} className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-green-500 h-32 resize-none" placeholder="Write a short bio..."></textarea>
+                        <label className="text-xs font-bold text-slate-500 uppercase">Bio</label>
+                        <textarea name="bio" value={formData.bio} onChange={handleInputChange} rows={4} className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-green-500" placeholder="Tell us about yourself..."/>
                      </div>
                  </div>
              </div>
+         )}
+
+         {/* Error/Success Messages */}
+         {error && (
+           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mt-6">
+             {error}
+           </div>
+         )}
+         {success && (
+           <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg mt-6">
+             {success}
+           </div>
          )}
 
          {/* PROFESSIONAL TAB (VETS) */}
@@ -298,6 +386,17 @@ export const Profile: React.FC = () => {
                  </div>
              </div>
          )}
+
+         {/* Save Button at Bottom */}
+         <div className="mt-8 pt-6 border-t border-slate-200">
+           <button 
+             onClick={handleSave} 
+             disabled={isSaving}
+             className="bg-green-600 text-white px-8 py-3 rounded-lg font-medium hover:bg-green-700 transition-all flex items-center gap-2 shadow-lg shadow-green-600/20 disabled:opacity-50 ml-auto"
+           >
+             {isSaving ? 'Saving...' : <><Save size={18}/> Save Changes</>}
+           </button>
+         </div>
 
       </div>
     </div>

@@ -44,26 +44,22 @@ export const Contests: React.FC = () => {
       try {
         setIsLoading(true);
         
-        if (USE_MOCK_DATA) {
-          setContests(MOCK_CONTESTS);
-          setError(null);
-          return;
-        }
-        
         const token = localStorage.getItem('auth_token');
         if (!token) {
           setError('Please login to view contests');
-          setContests(MOCK_CONTESTS);
           return;
         }
 
-        const response = await fetch(ADMIN_API_URL, {
+        // Choose API URL based on user role
+        const apiUrl = isAdmin ? ADMIN_API_URL : USER_API_URL;
+        
+        const response = await fetch(apiUrl, {
           headers: getAuthHeaders()
         });
         
         if (response.status === 404) {
-          console.warn('Quiz API endpoint not implemented, using mock data');
-          setContests(MOCK_CONTESTS);
+          console.warn('Quiz API endpoint not implemented');
+          setContests([]);
           setError(null);
           return;
         }
@@ -71,7 +67,6 @@ export const Contests: React.FC = () => {
         if (response.status === 401) {
           setError('Session expired. Please login again.');
           localStorage.removeItem('auth_token');
-          setContests(MOCK_CONTESTS);
           return;
         }
         
@@ -85,16 +80,15 @@ export const Contests: React.FC = () => {
         setError(null);
       } catch (err) {
         console.error('Contest fetch error:', err);
-        setError('API not available, showing sample contests');
-        // Fallback to mock data if API fails
-        setContests(MOCK_CONTESTS);
+        setError('Failed to load contests');
+        setContests([]);
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchContests();
-  }, []);
+  }, [isAdmin]);
 
   // Form State
   const [formData, setFormData] = useState<Partial<Contest>>({

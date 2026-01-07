@@ -15,6 +15,10 @@ export const Feed: React.FC = () => {
   const [newPostContent, setNewPostContent] = useState('');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [isPosting, setIsPosting] = useState(false);
+  const [showComments, setShowComments] = useState<Set<string>>(new Set());
+  const [comments, setComments] = useState<{[key: string]: any[]}>({});
+  const [newComment, setNewComment] = useState<{[key: string]: string}>({});
+  const [isCommenting, setIsCommenting] = useState<{[key: string]: boolean}>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Auth helper
@@ -129,12 +133,70 @@ export const Feed: React.FC = () => {
         // Update post likes count
         setPosts(prev => prev.map(post => 
           post.id === postId 
-            ? { ...post, likes: result.likes || (isLiked ? post.likes - 1 : post.likes + 1) }
+            ? { ...post, likesCount: (post.likesCount || 0) + (isLiked ? -1 : 1) }
             : post
         ));
       }
     } catch (err) {
       console.error('Failed to like post:', err);
+    }
+  };
+
+  const fetchComments = async (postId: string) => {
+    try {
+      const response = await fetch(`${API_URL}/${postId}/comments`, {
+        headers: getAuthHeaders()
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const commentData = Array.isArray(data) ? data : data.data || [];
+        setComments(prev => ({ ...prev, [postId]: commentData }));
+      }
+    } catch (err) {
+      console.error('Failed to fetch comments:', err);
+    }
+  };
+
+  const handleCommentToggle = (postId: string) => {
+    setShowComments(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(postId)) {
+        newSet.delete(postId);
+      } else {
+        newSet.add(postId);
+        if (!comments[postId]) {
+          fetchComments(postId);
+        }
+      }
+      return newSet;
+    });
+  };
+
+  const handleAddComment = async (postId: string) => {
+    const content = newComment[postId]?.trim();
+    if (!content) return;
+
+    setIsCommenting(prev => ({ ...prev, [postId]: true }));
+    try {
+      const response = await fetch(`${API_URL}/${postId}/comment`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ content })
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        const newCommentData = result.data || result;
+        setComments(prev => ({
+          ...prev,
+          [postId]: [newCommentData, ...(prev[postId] || [])]
+        }));
+        setNewComment(prev => ({ ...prev, [postId]: '' }));
+      }
+    } catch (err) {
+      console.error('Failed to add comment:', err);
+    } finally {
+      setIsCommenting(prev => ({ ...prev, [postId]: false }));
     }
   };
 
@@ -293,11 +355,14 @@ export const Feed: React.FC = () => {
                                 className="group-hover:scale-110 transition-transform" 
                                 fill={likedPosts.has(post.id) ? 'currentColor' : 'none'}
                               />
-                              <span className="text-sm font-medium">{post.likes || 0}</span>
+                              <span className="text-sm font-medium">{post.likesCount || 0}</span>
                           </button>
-                          <button className="flex items-center space-x-2 hover:text-blue-500 transition-colors group">
+                          <button 
+                            onClick={() => handleCommentToggle(post.id)}
+                            className="flex items-center space-x-2 hover:text-blue-500 transition-colors group"
+                          >
                               <MessageCircle size={20} className="group-hover:scale-110 transition-transform" />
-                              <span className="text-sm font-medium">Comment</span>
+                              <span className="text-sm font-medium">{post.commentsCount || 0}</span>
                           </button>
                       </div>
                       <button className="flex items-center space-x-2 hover:text-teal-500 transition-colors">
@@ -305,6 +370,62 @@ export const Feed: React.FC = () => {
                           <span className="text-sm font-medium">Share</span>
                       </button>
                   </div>
+
+                  {/* Comments Section */}
+                  {showComments.has(post.id) && (
+                    <div className="mt-4 pt-4 border-t border-slate-100">
+                      {/* Add Comment */}
+                      <div className="flex gap-3 mb-4">
+                        <img src={user?.avatar || "https://i.pravatar.cc/150"} alt="User" className="w-8 h-8 rounded-full object-cover" />
+                        <div className="flex-1 flex gap-2">
+                          <input
+                            type="text"
+                            placeholder="Write a comment..."
+                            value={newComment[post.id] || ''}
+                            onChange={(e) => setNewComment(prev => ({ ...prev, [post.id]: e.target.value }))}
+                            className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none text-sm"
+                            onKeyPress={(e) => e.key === 'Enter' && handleAddComment(post.id)}
+                          />
+                          <button
+                            onClick={() => handleAddComment(post.id)}
+                            disabled={!newComment[post.id]?.trim() || isCommenting[post.id]}
+                            className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 disabled:opacity-50 text-sm font-medium flex items-center gap-1"
+                          >
+                            {isCommenting[post.id] ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Comments List */}
+                      <div className="space-y-3">
+                        {comments[post.id]?.map((comment: any) => (
+                          <div key={comment.id} className="flex gap-3">
+                            <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500 border border-slate-200 overflow-hidden flex-shrink-0">
+                              {comment.author?.profilePhoto ? (
+                                <img src={comment.author.profilePhoto} className="w-full h-full object-cover" />
+                              ) : (
+                                comment.author?.firstName?.charAt(0) || 'U'
+                              )}
+                            </div>
+                            <div className="flex-1">
+                              <div className="bg-slate-50 rounded-lg px-3 py-2">
+                                <div className="font-semibold text-sm text-slate-900">
+                                  {comment.author ? `${comment.author.firstName} ${comment.author.lastName}` : 'User'}
+                                </div>
+                                <p className="text-sm text-slate-700">{comment.content}</p>
+                              </div>
+                              <div className="text-xs text-slate-500 mt-1 px-3">
+                                {new Date(comment.createdAt).toLocaleDateString()}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                        {(!comments[post.id] || comments[post.id]?.length === 0) && (
+                          <p className="text-slate-500 text-sm text-center py-4">No comments yet. Be the first to comment!</p>
+                        )}
+                      </div>
+                    </div>
+                  )}
               </div>
           ))}
           {posts.length === 0 && !error && (

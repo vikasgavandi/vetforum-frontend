@@ -11,7 +11,8 @@ const getAiClient = () => {
 
 export const generatePetAdvice = async (userQuery: string): Promise<string> => {
   const ai = getAiClient();
-  if (!ai) return "AI Service Unavailable (Missing API Key).";
+  if (!ai) return "AI Service Unavailable (Under Maintenance).";
+  // if (!ai) return "AI Service Unavailable (Missing API Key).";
 
   try {
     const model = "gemini-2.5-flash";

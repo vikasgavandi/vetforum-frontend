@@ -7,8 +7,9 @@ interface AuthContextType {
   user: User | null;
   login: (email: string, role: UserRole, password:string) => Promise<boolean>;
   logout: () => void;
-  register: (userData: Partial<User>) => Promise<boolean>;
-  updateUser: (updatedData: Partial<User>) => Promise<void>;
+  register: (userData: any) => Promise<{ success: boolean; error?: string }>;
+  updateUser: (updatedData: any) => Promise<{ success: boolean; error?: string }>;
+  fetchProfile: () => Promise<void>;
   isLoading: boolean;
 }
 
@@ -19,10 +20,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Simulate session check
     const storedUser = localStorage.getItem('vet_app_user');
-    if (storedUser) {
+    const token = localStorage.getItem('auth_token');
+    if (storedUser && token) {
       setUser(JSON.parse(storedUser));
+      fetchProfile();
     }
     setIsLoading(false);
   }, []);
@@ -88,48 +90,106 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('auth_token');
   };
 
-  const register = async (userData: Partial<User>): Promise<boolean> => {
-  setIsLoading(true);
-  try {
-    const response = await fetch('https://vetforumindia.com/api/vetforumindia/v1/authentication/register', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(userData),
-    });
+  const register = async (userData: any): Promise<{ success: boolean; error?: string }> => {
+    setIsLoading(true);
+    try {
+      // Convert file to base64 if present
+      let processedData = { ...userData };
+      if (userData.document && userData.document instanceof File) {
+        const base64 = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.readAsDataURL(userData.document);
+        });
+        processedData.document = base64;
+      }
 
-    if (!response.ok) {
-      // Handle specific errors (e.g., email already exists)
-      const errorData = await response.json();
-      throw new Error(errorData.message || 'Registration failed');
+      const response = await fetch('https://vetforumindia.com/api/vetforumindia/v1/authentication/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(processedData),
+      });
+
+      const responseData = await response.json();
+
+      if (!response.ok) {
+        const errorMessage = responseData.message || responseData.error || `Registration failed (${response.status})`;
+        return { success: false, error: errorMessage };
+      }
+
+      // Update local state and storage
+      setUser(responseData.user || responseData);
+      localStorage.setItem('vet_app_user', JSON.stringify(responseData.user || responseData));
+      if (responseData.token) {
+        localStorage.setItem('auth_token', responseData.token);
+      }
+      
+      return { success: true };
+    } catch (error) {
+      console.error("Registration Error:", error);
+      const errorMessage = error instanceof Error ? error.message : "Network error occurred";
+      return { success: false, error: errorMessage };
+    } finally {
+      setIsLoading(false);
     }
+  };
 
-    const savedUser = await response.json();
+  const fetchProfile = async () => {
+    const token = localStorage.getItem('auth_token');
+    if (!token) return;
 
-    // Update local state and storage
-    setUser(savedUser);
-    localStorage.setItem('vet_app_user', JSON.stringify(savedUser));
-    
-    return true;
-  } catch (error) {
-    console.error("Registration Error:", error);
-    alert(error instanceof Error ? error.message : "An error occurred");
-    return false;
-  } finally {
-    setIsLoading(false);
-  }
-};
+    try {
+      const response = await fetch('https://vetforumindia.com/api/vetforumindia/v1/authentication/profile', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
 
-  const updateUser = async (updatedData: Partial<User>) => {
-    if (!user) return;
-    const newUser = { ...user, ...updatedData };
-    setUser(newUser);
-    localStorage.setItem('vet_app_user', JSON.stringify(newUser));
+      if (response.ok) {
+        const data = await response.json();
+        setUser(data.user);
+        localStorage.setItem('vet_app_user', JSON.stringify(data.user));
+      }
+    } catch (error) {
+      console.error('Profile fetch error:', error);
+    }
+  };
+
+  const updateUser = async (updatedData: any): Promise<{ success: boolean; error?: string }> => {
+    const token = localStorage.getItem('auth_token');
+    if (!token) return { success: false, error: 'No authentication token' };
+
+    try {
+      const response = await fetch('https://vetforumindia.com/api/vetforumindia/v1/authentication/profile', {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updatedData),
+      });
+
+      const responseData = await response.json();
+
+      if (!response.ok) {
+        const errorMessage = responseData.message || responseData.error || 'Update failed';
+        return { success: false, error: errorMessage };
+      }
+
+      setUser(responseData.user);
+      localStorage.setItem('vet_app_user', JSON.stringify(responseData.user));
+      return { success: true };
+    } catch (error) {
+      console.error('Profile update error:', error);
+      return { success: false, error: 'Network error occurred' };
+    }
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, register, updateUser, isLoading }}>
+    <AuthContext.Provider value={{ user, login, logout, register, updateUser, fetchProfile, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

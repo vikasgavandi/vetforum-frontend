@@ -101,12 +101,12 @@ export const Login: React.FC = () => {
                 </Link>
             </div>
             
-             <div className="mt-8 p-4 bg-white/5 rounded-xl text-xs text-white/40 border border-white/10">
+             {/* <div className="mt-8 p-4 bg-white/5 rounded-xl text-xs text-white/40 border border-white/10">
                 <p className="font-bold mb-1 text-white/60">Demo Credentials:</p>
                 <p>Admin: admin@vetconnect.com</p>
                 <p>Vet: sarah@vetconnect.com</p>
                 <p>User: Any valid email</p>
-            </div>
+            </div> */}
         </div>
       </div>
 

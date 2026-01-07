@@ -15,8 +15,11 @@ export const Blogs: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [blogTitle, setBlogTitle] = useState('');
+  const [blogSubtitle, setBlogSubtitle] = useState('');
+  const [blogTags, setBlogTags] = useState('');
   const [blogContent, setBlogContent] = useState('');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [selectedBlog, setSelectedBlog] = useState<any | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   // AI State
@@ -90,12 +93,15 @@ export const Blogs: React.FC = () => {
     e.preventDefault();
     if (!user) return;
 
+    const tagsArray = blogTags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0);
+
     const blogData = {
       title: blogTitle,
-      subtitle: blogTitle,
+      subtitle: blogSubtitle,
       content: blogContent,
       featuredImage: selectedImage,
-      tags: ["general"]
+      tags: tagsArray.length > 0 ? tagsArray : ["general"],
+      "excerpt": "Short excerpt",
     };
 
     try {
@@ -136,6 +142,8 @@ export const Blogs: React.FC = () => {
         
         setEditingId(blogData.id);
         setBlogTitle(blogData.title);
+        setBlogSubtitle(blogData.subtitle || '');
+        setBlogTags(blogData.tags ? blogData.tags.join(', ') : '');
         setBlogContent(blogData.content); // Use full content from API
         setSelectedImage(blogData.featuredImage);
         setIsCreating(true);
@@ -171,9 +179,19 @@ export const Blogs: React.FC = () => {
         setIsCreating(false);
         setEditingId(null);
         setBlogTitle('');
+        setBlogSubtitle('');
+        setBlogTags('');
         setBlogContent('');
         setSelectedImage(null);
     };
+
+  const handleBlogClick = (blog: any) => {
+    setSelectedBlog(blog);
+  };
+
+  const canEditBlog = (blog: any) => {
+    return user && (user.id === blog.authorId || user.id === blog.author?.id || user.isAdmin);
+  };
 
   const handleAIGenerate = async () => {
     if (!aiTopic) return;
@@ -183,6 +201,99 @@ export const Blogs: React.FC = () => {
     setBlogTitle(`Guide to ${aiTopic}`); // Auto-suggest title
     setIsGenerating(false);
   };
+
+  // Blog Reading View
+  if (selectedBlog) {
+    return (
+      <div className="max-w-4xl mx-auto">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+          {/* Header Image */}
+          <div className="h-64 md:h-80 overflow-hidden bg-slate-100 relative">
+            <img
+              src={getImageUrl(selectedBlog.featuredImage)}
+              alt={selectedBlog.title}
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                e.currentTarget.src = `https://images.unsplash.com/photo-1576201836106-db1758fd1c97?q=80&w=600&auto=format&fit=crop`;
+              }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
+            <button 
+              onClick={() => setSelectedBlog(null)}
+              className="absolute top-4 left-4 bg-white/20 hover:bg-white/30 text-white p-2 rounded-full backdrop-blur-sm transition-colors"
+            >
+              <X size={20} />
+            </button>
+            {canEditBlog(selectedBlog) && (
+              <button 
+                onClick={() => {
+                  setSelectedBlog(null);
+                  handleEditInitiation(selectedBlog);
+                }}
+                className="absolute top-4 right-4 bg-white/20 hover:bg-white/30 text-white p-2 rounded-full backdrop-blur-sm transition-colors"
+              >
+                <Edit3 size={20} />
+              </button>
+            )}
+          </div>
+
+          {/* Content */}
+          <div className="p-8">
+            {/* Tags */}
+            <div className="flex flex-wrap gap-2 mb-4">
+              {selectedBlog.tags?.map((tag: string, index: number) => (
+                <span key={index} className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-medium">
+                  {tag}
+                </span>
+              ))}
+            </div>
+
+            {/* Title */}
+            <h1 className="text-3xl md:text-4xl font-bold text-slate-900 mb-4">
+              {selectedBlog.title}
+            </h1>
+
+            {/* Subtitle */}
+            {selectedBlog.subtitle && (
+              <p className="text-xl text-slate-600 mb-6 leading-relaxed">
+                {selectedBlog.subtitle}
+              </p>
+            )}
+
+            {/* Author & Date */}
+            <div className="flex items-center gap-4 mb-8 pb-6 border-b border-slate-100">
+              <div className="w-12 h-12 rounded-full bg-slate-200 flex items-center justify-center text-lg font-bold text-slate-600 border border-slate-300 overflow-hidden">
+                {selectedBlog.author?.profilePhoto ? (
+                  <img src={selectedBlog.author.profilePhoto} className="w-full h-full object-cover" />
+                ) : (
+                  selectedBlog.author?.firstName?.charAt(0) || 'A'
+                )}
+              </div>
+              <div>
+                <div className="font-semibold text-slate-900">
+                  {selectedBlog.author?.firstName} {selectedBlog.author?.lastName}
+                </div>
+                <div className="text-sm text-slate-500">
+                  {new Date(selectedBlog.publishedAt || selectedBlog.createdAt).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                  })} • {selectedBlog.readTime || '5'} min read
+                </div>
+              </div>
+            </div>
+
+            {/* Content */}
+            <div className="prose prose-slate max-w-none">
+              <div className="text-slate-700 leading-relaxed whitespace-pre-wrap">
+                {selectedBlog.content}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
         <div className="space-y-8">
@@ -243,6 +354,28 @@ export const Blogs: React.FC = () => {
                         onChange={(e) => setBlogTitle(e.target.value)}
                         className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none font-medium"
                         placeholder="Enter a catchy title..."
+                    />
+                </div>
+                
+                <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1">Subtitle</label>
+                    <input 
+                        type="text"
+                        value={blogSubtitle}
+                        onChange={(e) => setBlogSubtitle(e.target.value)}
+                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none"
+                        placeholder="Brief description of your article..."
+                    />
+                </div>
+                
+                <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1">Tags</label>
+                    <input 
+                        type="text"
+                        value={blogTags}
+                        onChange={(e) => setBlogTags(e.target.value)}
+                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none"
+                        placeholder="Enter tags separated by commas (e.g., surgery, cats, emergency)"
                     />
                 </div>
                 
@@ -322,7 +455,7 @@ export const Blogs: React.FC = () => {
             {!isLoading && !error && !isCreating && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                     {blogs.map((post) => (
-                        <div key={post.id} className="group bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full cursor-pointer">
+                        <div key={post.id} onClick={() => handleBlogClick(post)} className="group bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full cursor-pointer">
                             <div className="h-48 overflow-hidden bg-slate-100 relative">
                                 <img
                                     src={getImageUrl(post.featuredImage)}
@@ -371,12 +504,17 @@ export const Blogs: React.FC = () => {
                                         Read More <ArrowUpRight size={14} className="ml-1" />
                                     </span> */}
 
-                                    <button 
-                                    onClick={() => handleEditInitiation(post)}
-                                    className="p-2 text-green-600 hover:bg-green-50 rounded-lg flex items-center gap-1 text-xs font-bold transition-colors"
-                                >
-                                    <Edit3 size={16} /> Edit Article
-                                </button>
+                                    {canEditBlog(post) && (
+                                        <button 
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleEditInitiation(post);
+                                            }}
+                                            className="p-2 text-green-600 hover:bg-green-50 rounded-lg flex items-center gap-1 text-xs font-bold transition-colors"
+                                        >
+                                            <Edit3 size={16} /> Edit
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         </div>

@@ -9,7 +9,7 @@ import {
   Newspaper, Megaphone, Activity
 } from 'lucide-react';
 import { AIChatWidget } from './AIChatWidget';
-import vetLogo from '../images/vetLogo.svg';
+import vetLogo from '../images/Vet forum india logo final.svg';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -53,25 +53,26 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       {/* Sidebar - Desktop */}
       <aside className="hidden md:flex flex-col w-72 bg-white border-r border-slate-100 h-full flex-shrink-0">
         <div className="p-6 flex items-center space-x-2">
-            <div className="p-2 rounded-lg">
+            {/* <div className="p-2 rounded-lg">
                 <img src={vetLogo} alt="Vet Forum India Logo" className="w-16 h-16" />
-            </div>
-            <div>
+                </div>
+                <div>
                 <h1 className="text-xl font-bold text-slate-800 leading-tight">VET FORUM<br/><span className="text-blue-600">INDIA</span></h1>
-            </div>
+                </div> */}
+              <img src={vetLogo} alt="Vet Forum India Logo" />
         </div>
 
         <nav className="flex-1 px-4 py-2 overflow-y-auto custom-scrollbar">
           <p className="px-4 text-xs font-bold text-slate-400 uppercase mb-4 tracking-wider">Main Menu</p>
-          <NavItem to="/dashboard" icon={Home} label="Dashboard" />
+          {(user.isVeterinarian || user.isAdmin) && <NavItem to="/dashboard" icon={Home} label="Dashboard" />}
           <NavItem to="/feed" icon={Activity} label="Social Feed" />
-          <NavItem to="/contests" icon={Trophy} label="Contests" />
+          {(user.isVeterinarian || user.isAdmin) && <NavItem to="/contests" icon={Trophy} label="Contests" />}
           <NavItem to="/consultations" icon={Calendar} label="Consultations" />
           
           <p className="px-4 text-xs font-bold text-slate-400 uppercase mb-4 mt-8 tracking-wider">Resources</p>
           <NavItem to="/blogs" icon={Newspaper} label="Blogs & Articles" />
           <NavItem to="/announcements" icon={Megaphone} label="Announcements" />
-          <NavItem to="/jobs" icon={Briefcase} label="Jobs" />
+          {(user.isVeterinarian || user.isAdmin) && <NavItem to="/jobs" icon={Briefcase} label="Jobs" />}
           
           <p className="px-4 text-xs font-bold text-slate-400 uppercase mb-4 mt-8 tracking-wider">Account</p>
           <NavItem to="/profile" icon={FileText} label="Profile" />
@@ -138,7 +139,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                         <p className="text-sm font-bold text-slate-700">{user.firstName} {user.lastName}</p>
                         <p className="text-xs text-slate-500 capitalize">{user.role}</p>
                     </div>
-                    <img src={user.avatar} alt="Profile" className="w-10 h-10 rounded-full border-2 border-white shadow-sm object-cover" />
+                    <img src={user.profilePhoto || user.avatar || "https://i.pravatar.cc/150"} alt="Profile" className="w-10 h-10 rounded-full border-2 border-white shadow-sm object-cover" />
                 </Link>
             </div>
         </header>
@@ -154,13 +155,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         {/* Mobile Menu Overlay */}
         {isMobileMenuOpen && (
           <div className="md:hidden absolute top-16 left-0 w-full h-[calc(100vh-64px)] bg-white z-50 p-4 space-y-2 overflow-y-auto shadow-xl">
-             <NavItem to="/dashboard" icon={Home} label="Dashboard" />
+             {(user.isVeterinarian || user.isAdmin) && <NavItem to="/dashboard" icon={Home} label="Dashboard" />}
              <NavItem to="/feed" icon={Activity} label="Feed" />
-             <NavItem to="/contests" icon={Trophy} label="Contests" />
+             {(user.isVeterinarian || user.isAdmin) && <NavItem to="/contests" icon={Trophy} label="Contests" />}
              <NavItem to="/consultations" icon={Calendar} label="Consultations" />
              <NavItem to="/blogs" icon={Newspaper} label="Blogs" />
              <NavItem to="/announcements" icon={Megaphone} label="Announcements" />
-             <NavItem to="/jobs" icon={Briefcase} label="Jobs" />
+             {(user.isVeterinarian || user.isAdmin) && <NavItem to="/jobs" icon={Briefcase} label="Jobs" />}
              <NavItem to="/profile" icon={FileText} label="Profile" />
              <button onClick={handleLogout} className="flex items-center space-x-3 px-4 py-3 text-red-600 w-full hover:bg-red-50 rounded-xl transition-colors">
                 <LogOut size={20} />

@@ -174,14 +174,18 @@ const API_URL = "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards
           <div className="hidden md:flex items-center space-x-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl px-6 py-2 shadow-xl">
             {user ? (
               <>
-                <Link
-                  to="/dashboard"
-                  className="flex items-center space-x-2 text-sm font-bold text-white hover:text-[#7ab84f] transition-colors"
-                >
-                  <LayoutDashboard size={18} />
-                  <span>Dashboard</span>
-                </Link>
-                <div className="w-px h-6 bg-white/20"></div>
+                {(user.isVeterinarian || user.isAdmin) && (
+                  <>
+                    <Link
+                      to="/dashboard"
+                      className="flex items-center space-x-2 text-sm font-bold text-white hover:text-[#7ab84f] transition-colors"
+                    >
+                      <LayoutDashboard size={18} />
+                      <span>Dashboard</span>
+                    </Link>
+                    <div className="w-px h-6 bg-white/20"></div>
+                  </>
+                )}
                 <Link to="/profile">
                   <img
                     src={user.avatar || "https://i.pravatar.cc/150"}
@@ -252,14 +256,16 @@ const API_URL = "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards
               <div className="border-t border-white/20 pt-2 mt-2">
                 {user ? (
                   <>
-                    <Link
-                      to="/dashboard"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2 rounded-lg text-white font-medium hover:bg-white/10 transition-colors"
-                    >
-                      <LayoutDashboard size={18} />
-                      Dashboard
-                    </Link>
+                    {(user.isVeterinarian || user.isAdmin) && (
+                      <Link
+                        to="/dashboard"
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg text-white font-medium hover:bg-white/10 transition-colors"
+                      >
+                        <LayoutDashboard size={18} />
+                        Dashboard
+                      </Link>
+                    )}
                     <Link
                       to="/profile"
                       onClick={() => setIsMobileMenuOpen(false)}
@@ -678,6 +684,7 @@ const API_URL = "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards
           )}
         </div>
       </div>
+      
       
       {/* Featured Job Openings (Public View) */}
       <div className="bg-[#006CB51A] py-24 px-4 md:px-8 lg:px-16">

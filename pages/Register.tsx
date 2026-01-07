@@ -14,6 +14,7 @@ export const Register: React.FC = () => {
     null
   );
   const [vetType, setVetType] = useState<VetType | null>(null);
+  const [error, setError] = useState<string>("");
 
   // Form Data
   const [formData, setFormData] = useState({
@@ -62,9 +63,11 @@ const triggerFileInput = () => {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
+    
     // Basic validation
     if (formData.password !== formData.confirmPassword) {
-      alert("Passwords do not match");
+      setError("Passwords do not match");
       return;
     }
 
@@ -74,16 +77,12 @@ const triggerFileInput = () => {
       lastName: formData.lastName,
       email: formData.email,
       mobile: formData.mobile,
-      //   dob: formData.dob,
-      //   location: `${formData.state}, ${formData.country}`,
       state: formData.state,
       password: formData.password,
       confirmPassword: formData.confirmPassword,
       isVeterinarian: role === "veterinarian" ? true : false,
-      //   role: role === 'veterinarian' ? UserRole.VET : UserRole.USER,
 
       // Vet specific
-      vetType: vetType || undefined,
       yearOfStudy:
         role === "veterinarian" && vetType === VetType.STUDENT
           ? formData.year
@@ -110,14 +109,16 @@ const triggerFileInput = () => {
           ? formData.qualification
           : undefined,
 
-        document: role === "veterinarian" ? formData.document : undefined,
-
-      //   isApproved: false // Requires admin approval
+      document: role === "veterinarian" ? formData.document : undefined,
+      veterinarianType: role === "veterinarian" ? vetType : undefined,
+      veterinarianState: role === "veterinarian" ? formData.state : undefined,
     };
 
-    const isRegistered = await register(newUser);
-    if (isRegistered) {
+    const result = await register(newUser);
+    if (result.success) {
       navigate("/");
+    } else {
+      setError(result.error || "Registration failed");
     }
   };
 
@@ -162,6 +163,12 @@ const triggerFileInput = () => {
           </div>
 
           <form onSubmit={handleRegister} className="space-y-6">
+            {/* Error Display */}
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+                {error}
+              </div>
+            )}
             {/* Common Fields */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">

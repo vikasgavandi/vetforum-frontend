@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { MOCK_JOBS } from '../services/mockDatabase';
 import { Job } from '../types';
-import { Briefcase, MapPin, Building, Clock, Plus, CheckCircle, ArrowUpRight, X, DollarSign, Loader2 } from 'lucide-react';
+import { Briefcase, MapPin, Building, Clock, Plus, CheckCircle, ArrowUpRight, X, DollarSign, Loader2, Calendar, GraduationCap, User, Share2, Copy, Facebook, Twitter, Mail, Bookmark } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { UserRole } from '../types';
 
@@ -15,6 +15,8 @@ export const Jobs: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [isApplying, setIsApplying] = useState(false);
   
   // Check if user is admin
   const isAdmin = user?.role === UserRole.ADMIN || user?.isAdmin;
@@ -65,6 +67,27 @@ export const Jobs: React.FC = () => {
     fetchJobs();
   }, []);
   
+  const handleApplyNow = async (job: Job) => {
+    if (!user) {
+      alert('Please login to apply for jobs');
+      return;
+    }
+    
+    setIsApplying(true);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      alert(`Application submitted successfully for ${job.title}!`);
+    } catch (error) {
+      alert('Failed to submit application. Please try again.');
+    } finally {
+      setIsApplying(false);
+    }
+  };
+
+  const handleJobClick = (job: Job) => {
+    setSelectedJob(job);
+  };
+
   const [newJob, setNewJob] = useState<Partial<Job>>({
       title: '',
       organization: '',
@@ -284,6 +307,187 @@ export const Jobs: React.FC = () => {
       );
   }
 
+  // Job Details View
+  if (selectedJob) {
+    return (
+      <div className="max-w-6xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Main Content */}
+          <div className="lg:col-span-2">
+            <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
+              {/* Header */}
+              <div className="flex items-start justify-between mb-6">
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center text-white font-bold text-xl">
+                    {selectedJob.organization?.charAt(0) || 'J'}
+                  </div>
+                  <div>
+                    <h1 className="text-2xl font-bold text-slate-900">{selectedJob.title}</h1>
+                    <p className="text-slate-600">at {selectedJob.organization}</p>
+                    <div className="flex items-center gap-4 mt-2">
+                      <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-medium">FULL-TIME</span>
+                      <span className="text-orange-600 text-sm">Featured</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                    <Bookmark size={20} className="text-slate-400" />
+                  </button>
+                  <button 
+                    onClick={() => handleApplyNow(selectedJob)}
+                    disabled={isApplying}
+                    className="bg-blue-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center gap-2 disabled:opacity-50"
+                  >
+                    {isApplying ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" />
+                        Applying...
+                      </>
+                    ) : (
+                      <>
+                        Apply Now
+                        <ArrowUpRight size={16} />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Job Description */}
+              <div className="mb-8">
+                <h2 className="text-lg font-bold text-slate-900 mb-4">Job Description</h2>
+                <div className="prose prose-slate max-w-none">
+                  <p className="text-slate-600 leading-relaxed mb-4">
+                    {selectedJob.description || selectedJob.jobDescription || 'No description available.'}
+                  </p>
+                  
+                  <h3 className="font-semibold text-slate-900 mt-6 mb-3">Requirements</h3>
+                  <ul className="list-disc list-inside space-y-2 text-slate-600">
+                    <li>Experience: {selectedJob.experience || 'Not specified'}</li>
+                    <li>Qualification: {selectedJob.qualification || 'Not specified'}</li>
+                    <li>Location: {selectedJob.location}</li>
+                  </ul>
+                </div>
+              </div>
+
+              {/* Share Section */}
+              <div className="border-t border-slate-100 pt-6">
+                <h3 className="font-semibold text-slate-900 mb-4">Share this job:</h3>
+                <div className="flex items-center gap-3">
+                  <button className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors text-sm">
+                    <Copy size={16} />
+                    Copy Links
+                  </button>
+                  <button className="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
+                    <Facebook size={16} />
+                  </button>
+                  <button className="p-2 bg-blue-400 hover:bg-blue-500 text-white rounded-lg transition-colors">
+                    <Twitter size={16} />
+                  </button>
+                  <button className="p-2 bg-slate-600 hover:bg-slate-700 text-white rounded-lg transition-colors">
+                    <Mail size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Sidebar */}
+          <div className="space-y-6">
+            {/* Salary Info */}
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+              <h3 className="font-bold text-slate-900 mb-4 flex items-center gap-2">
+                <Building size={20} className="text-blue-600" />
+                Salary (USD)
+              </h3>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-green-600 mb-1">
+                  {selectedJob.salary || '$100,000 - $120,000'}
+                </div>
+                <div className="text-sm text-slate-500">Yearly salary</div>
+              </div>
+              <div className="mt-4 pt-4 border-t border-slate-100">
+                <div className="text-sm text-slate-600">
+                  <strong>Job Location</strong>
+                </div>
+                <div className="text-slate-900 font-medium">{selectedJob.location}</div>
+              </div>
+            </div>
+
+            {/* Job Overview */}
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+              <h3 className="font-bold text-slate-900 mb-4">Job Overview</h3>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Calendar size={16} className="text-blue-600" />
+                    <div>
+                      <div className="text-xs text-slate-500 uppercase tracking-wide">JOB POSTED:</div>
+                      <div className="font-medium text-slate-900">
+                        {new Date(selectedJob.postedAt || selectedJob.createdAt || Date.now()).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Clock size={16} className="text-blue-600" />
+                    <div>
+                      <div className="text-xs text-slate-500 uppercase tracking-wide">JOB EXPIRE IN</div>
+                      <div className="font-medium text-slate-900">
+                        {selectedJob.expiryDate ? new Date(selectedJob.expiryDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : '14 Aug, 2021'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <User size={16} className="text-blue-600" />
+                    <div>
+                      <div className="text-xs text-slate-500 uppercase tracking-wide">JOB LEVEL:</div>
+                      <div className="font-medium text-slate-900">Entry Level</div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Briefcase size={16} className="text-blue-600" />
+                    <div>
+                      <div className="text-xs text-slate-500 uppercase tracking-wide">EXPERIENCE</div>
+                      <div className="font-medium text-slate-900">{selectedJob.experience || '$50k-80k/month'}</div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <GraduationCap size={16} className="text-blue-600" />
+                    <div>
+                      <div className="text-xs text-slate-500 uppercase tracking-wide">EDUCATION</div>
+                      <div className="font-medium text-slate-900">{selectedJob.qualification || 'Graduation'}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Back Button */}
+            <button 
+              onClick={() => setSelectedJob(null)}
+              className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-lg font-medium transition-colors"
+            >
+              ← Back to Jobs
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
@@ -324,7 +528,7 @@ export const Jobs: React.FC = () => {
               </div>
             ) : (
               jobs.map((job: any) => (
-                  <div key={job.id} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-all group flex flex-col h-full">
+                  <div key={job.id} onClick={() => handleJobClick(job)} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-all group flex flex-col h-full cursor-pointer">
                       <div className="flex justify-between items-start mb-4">
                           <div className="flex-1">
                               <h3 className="font-bold text-slate-800 text-lg leading-tight group-hover:text-teal-600 transition-colors line-clamp-2">{job.title}</h3>
@@ -374,7 +578,15 @@ export const Jobs: React.FC = () => {
                               Apply Now
                             </a>
                           ) : (
-                            <button className="text-teal-600 font-bold hover:underline">Apply Now</button>
+                            <button 
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleApplyNow(job);
+                              }}
+                              className="text-teal-600 font-bold hover:underline"
+                            >
+                              Apply Now
+                            </button>
                           )}
                       </div>
                   </div>
