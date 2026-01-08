@@ -933,10 +933,39 @@ const getAuthHeaders = () => {
                 </div>
               )}
               
-              <div className="prose max-w-none">
-                <p className="text-lg text-slate-600 leading-relaxed whitespace-pre-wrap">
-                  {selectedBlog.content}
-                </p>
+              <div className="prose max-w-none relative">
+                {!user ? (
+                  <>
+                    <div className="relative">
+                      <p className="text-lg text-slate-600 leading-relaxed whitespace-pre-wrap">
+                        {selectedBlog.content.substring(0, 300)}...
+                      </p>
+                      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/50 to-white pointer-events-none"></div>
+                    </div>
+                    <div className="mt-6 p-6 bg-blue-50 border border-blue-200 rounded-xl text-center">
+                      <h3 className="text-lg font-bold text-blue-900 mb-2">Continue Reading</h3>
+                      <p className="text-blue-700 mb-4">Sign in to read the full article and access exclusive veterinary content</p>
+                      <div className="flex gap-3 justify-center">
+                        <Link 
+                          to="/login"
+                          className="px-6 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                        >
+                          Sign In
+                        </Link>
+                        <Link 
+                          to="/register"
+                          className="px-6 py-2 bg-white text-blue-600 border border-blue-600 rounded-lg font-medium hover:bg-blue-50 transition-colors"
+                        >
+                          Sign Up
+                        </Link>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-lg text-slate-600 leading-relaxed whitespace-pre-wrap">
+                    {selectedBlog.content}
+                  </p>
+                )}
               </div>
               
               <div className="mt-8 pt-6 border-t border-slate-200">
@@ -945,8 +974,10 @@ const getAuthHeaders = () => {
                   {featuredBlogs.filter(blog => blog.id !== selectedBlog.id).slice(0, 2).map((blog, i) => (
                     <div 
                       key={blog.id}
-                      onClick={() => setSelectedBlog(blog)}
-                      className="flex gap-4 p-4 bg-slate-50 rounded-xl hover:bg-slate-100 cursor-pointer transition-colors"
+                      onClick={() => user ? setSelectedBlog(blog) : null}
+                      className={`flex gap-4 p-4 bg-slate-50 rounded-xl transition-colors ${
+                        user ? 'hover:bg-slate-100 cursor-pointer' : 'opacity-60 cursor-not-allowed'
+                      }`}
                     >
                       <img 
                         src={blog.imageUrl || `https://images.unsplash.com/photo-1576201836106-db1758fd1c97?q=80&w=200&auto=format&fit=crop&random=${i}`}
@@ -956,6 +987,7 @@ const getAuthHeaders = () => {
                       <div className="flex-1">
                         <h4 className="font-bold text-slate-900 text-sm mb-1 line-clamp-2">{blog.title}</h4>
                         <p className="text-xs text-slate-500">{(blog.authorName || 'Anonymous')}</p>
+                        {!user && <p className="text-xs text-blue-600 mt-1">Login to read</p>}
                       </div>
                     </div>
                   ))}
@@ -1006,38 +1038,71 @@ const getAuthHeaders = () => {
               <div className="space-y-6">
                 <div>
                   <h3 className="text-lg font-bold text-slate-900 mb-3">Job Description</h3>
-                  <p className="text-slate-600 leading-relaxed">
-                    {selectedJob.description || 'We are looking for a dedicated veterinary professional to join our team. The ideal candidate will have strong clinical skills, excellent communication abilities, and a passion for animal care.'}
-                  </p>
+                  {!user ? (
+                    <>
+                      <div className="relative">
+                        <p className="text-slate-600 leading-relaxed">
+                          We are looking for a dedicated veterinary professional to join our team. The ideal candidate will have strong clinical skills...
+                        </p>
+                        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/50 to-white pointer-events-none"></div>
+                      </div>
+                      <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-xl text-center">
+                        <h4 className="text-md font-bold text-blue-900 mb-2">View Full Job Details</h4>
+                        <p className="text-blue-700 text-sm mb-3">Sign in to see complete job requirements and apply</p>
+                        <div className="flex gap-2 justify-center">
+                          <Link 
+                            to="/login"
+                            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+                          >
+                            Sign In
+                          </Link>
+                          <Link 
+                            to="/register"
+                            className="px-4 py-2 bg-white text-blue-600 border border-blue-600 rounded-lg text-sm font-medium hover:bg-blue-50 transition-colors"
+                          >
+                            Sign Up
+                          </Link>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-slate-600 leading-relaxed">
+                      {selectedJob.description || 'We are looking for a dedicated veterinary professional to join our team. The ideal candidate will have strong clinical skills, excellent communication abilities, and a passion for animal care.'}
+                    </p>
+                  )}
                 </div>
                 
-                <div className="grid md:grid-cols-2 gap-6">
-                  <div>
-                    <h4 className="font-bold text-slate-900 mb-2">Requirements</h4>
-                    <ul className="text-sm text-slate-600 space-y-1">
-                      <li>• {selectedJob.qualification || 'BVSc & AH or equivalent degree'}</li>
-                      <li>• {selectedJob.experience} of experience</li>
-                      <li>• Valid veterinary license</li>
-                      <li>• Strong communication skills</li>
-                    </ul>
+                {user && (
+                  <div className="grid md:grid-cols-2 gap-6">
+                    <div>
+                      <h4 className="font-bold text-slate-900 mb-2">Requirements</h4>
+                      <ul className="text-sm text-slate-600 space-y-1">
+                        <li>• {selectedJob.qualification || 'BVSc & AH or equivalent degree'}</li>
+                        <li>• {selectedJob.experience} of experience</li>
+                        <li>• Valid veterinary license</li>
+                        <li>• Strong communication skills</li>
+                      </ul>
+                    </div>
+                    
+                    <div>
+                      <h4 className="font-bold text-slate-900 mb-2">Benefits</h4>
+                      <ul className="text-sm text-slate-600 space-y-1">
+                        <li>• Competitive salary: {selectedJob.salary || 'As per industry standards'}</li>
+                        <li>• Health insurance</li>
+                        <li>• Professional development</li>
+                        <li>• Flexible working hours</li>
+                      </ul>
+                    </div>
                   </div>
-                  
-                  <div>
-                    <h4 className="font-bold text-slate-900 mb-2">Benefits</h4>
-                    <ul className="text-sm text-slate-600 space-y-1">
-                      <li>• Competitive salary: {selectedJob.salary || 'As per industry standards'}</li>
-                      <li>• Health insurance</li>
-                      <li>• Professional development</li>
-                      <li>• Flexible working hours</li>
-                    </ul>
-                  </div>
-                </div>
+                )}
                 
-                <div className="pt-6 border-t border-slate-200">
-                  <button className="w-full bg-[#0065bd] text-white py-3 px-6 rounded-xl font-bold hover:bg-blue-700 transition-colors">
-                    Apply Now
-                  </button>
-                </div>
+                {user && (
+                  <div className="pt-6 border-t border-slate-200">
+                    <button className="w-full bg-[#0065bd] text-white py-3 px-6 rounded-xl font-bold hover:bg-blue-700 transition-colors">
+                      Apply Now
+                    </button>
+                  </div>
+                )}
                 
                 <div className="pt-6 border-t border-slate-200">
                   <h3 className="text-lg font-bold text-slate-900 mb-4">Similar Jobs</h3>
@@ -1045,8 +1110,10 @@ const getAuthHeaders = () => {
                     {featuredJobs.filter(job => job.id !== selectedJob.id).slice(0, 2).map((job) => (
                       <div 
                         key={job.id}
-                        onClick={() => setSelectedJob(job)}
-                        className="flex items-center gap-4 p-4 bg-slate-50 rounded-xl hover:bg-slate-100 cursor-pointer transition-colors"
+                        onClick={() => user ? setSelectedJob(job) : null}
+                        className={`flex items-center gap-4 p-4 bg-slate-50 rounded-xl transition-colors ${
+                          user ? 'hover:bg-slate-100 cursor-pointer' : 'opacity-60 cursor-not-allowed'
+                        }`}
                       >
                         <div className="w-12 h-12 rounded-lg bg-blue-50 text-[#0065bd] flex items-center justify-center font-bold">
                           {job.organization.charAt(0)}
@@ -1054,6 +1121,7 @@ const getAuthHeaders = () => {
                         <div className="flex-1">
                           <h4 className="font-bold text-slate-900 text-sm">{job.title}</h4>
                           <p className="text-xs text-slate-500">{job.organization} • {job.location}</p>
+                          {!user && <p className="text-xs text-blue-600 mt-1">Login to view details</p>}
                         </div>
                         <span className="text-xs bg-green-50 text-green-700 px-2 py-1 rounded-full font-medium">
                           {job.type}
@@ -1091,21 +1159,27 @@ const getAuthHeaders = () => {
               {/* Social Media Icons */}
               <div className="flex gap-3">
                 {/* Facebook */}
-                <a href="#" className="w-10 h-10 rounded-lg bg-blue-100 hover:bg-blue-600 text-blue-600 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="Facebook">
+                <a href="https://www.facebook.com/vetforumindia"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  className="w-10 h-10 rounded-lg bg-blue-100 hover:bg-blue-600 text-blue-600 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="Facebook">
                   <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
                 </a>
                 {/* Twitter/X */}
-                <a href="#" className="w-10 h-10 rounded-lg bg-slate-100 hover:bg-slate-900 text-slate-900 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="Twitter">
+                {/* <a href="#" className="w-10 h-10 rounded-lg bg-slate-100 hover:bg-slate-900 text-slate-900 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="Twitter">
                   <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>
-                </a>
+                </a> */}
                 {/* Instagram */}
-                <a href="#" className="w-10 h-10 rounded-lg bg-gradient-to-r from-pink-100 to-purple-100 hover:from-pink-600 hover:to-purple-600 text-pink-600 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="Instagram">
+                <a href="https://www.instagram.com/vetforumindia?igsh=aGpxZTRhaHF5Zms5"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  className="w-10 h-10 rounded-lg bg-gradient-to-r from-pink-100 to-purple-100 hover:from-pink-600 hover:to-purple-600 text-pink-600 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="Instagram">
                   <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C8.74 0 8.333.015 7.053.072 5.775.132 4.905.333 4.117.626c-.798.310-1.473.823-2.003 1.353-.53.53-1.042 1.205-1.352 2.003-.297.784-.500 1.657-.556 2.935C.017 8.333 0 8.74 0 12s.015 3.667.072 4.947c.056 1.277.259 2.148.556 2.932.31.802.822 1.469 1.353 2.002.53.53 1.205 1.039 2.002 1.353.784.296 1.655.499 2.932.556C8.333 23.988 8.74 24 12 24s3.667-.015 4.947-.072c1.277-.057 2.148-.26 2.932-.556.802-.309 1.469-.822 2.003-1.352.53-.53 1.039-1.205 1.353-2.002.297-.784.499-1.655.556-2.932.057-1.28.072-1.687.072-4.947s-.015-3.667-.072-4.947c-.057-1.277-.259-2.148-.556-2.933-.309-.802-.822-1.469-1.352-2.002-.53-.53-1.205-1.042-2.002-1.353-.784-.296-1.655-.499-2.932-.556C15.667.017 15.26 0 12 0zm0 2.16c3.203 0 3.585.009 4.849.070 1.171.054 1.805.244 2.227.408.562.217.96.477 1.382.896.419.42.679.819.896 1.381.164.422.355 1.056.41 2.223.061 1.265.07 1.645.07 4.849 0 3.203-.009 3.583-.07 4.849-.054 1.171-.244 1.805-.408 2.227-.217.562-.477.96-.896 1.382-.42.419-.819.679-1.381.896-.422.164-1.056.355-2.223.41-1.265.061-1.645.07-4.849.07-3.203 0-3.583-.009-4.849-.07-1.171-.054-1.805-.244-2.227-.408-.562-.217-.96-.477-1.382-.896-.419-.42-.679-.819-.896-1.381-.164-.422-.355-1.056-.41-2.223-.061-1.265-.07-1.645-.07-4.849 0-3.203.009-3.583.07-4.849.054-1.171.244-1.805.408-2.227.217-.562.477-.96.896-1.382.42-.419.819-.679 1.381-.896.422-.164 1.056-.355 2.223-.41 1.266-.061 1.646-.07 4.849-.07zm0 3.678c-3.405 0-6.162 2.76-6.162 6.162 0 3.405 2.76 6.162 6.162 6.162 3.405 0 6.162-2.76 6.162-6.162 0-3.405-2.76-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm4.915-10.87c-.796 0-1.44.645-1.44 1.44s.645 1.44 1.44 1.44c.795 0 1.44-.645 1.44-1.44s-.645-1.44-1.44-1.44z"/></svg>
                 </a>
                 {/* LinkedIn */}
-                <a href="#" className="w-10 h-10 rounded-lg bg-blue-100 hover:bg-blue-700 text-blue-700 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="LinkedIn">
+                {/* <a href="#" className="w-10 h-10 rounded-lg bg-blue-100 hover:bg-blue-700 text-blue-700 hover:text-white flex items-center justify-center transition-all duration-300 hover:scale-110" title="LinkedIn">
                   <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/></svg>
-                </a>
+                </a> */}
               </div>
             </div>
 

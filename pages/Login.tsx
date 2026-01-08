@@ -68,7 +68,7 @@ export const Login: React.FC = () => {
                 </div>
 
                 {/* Role Toggle for Demo purposes */}
-                <div className="flex bg-white/10 p-1 rounded-lg">
+                {/* <div className="flex bg-white/10 p-1 rounded-lg">
                     {[UserRole.USER, UserRole.VET].map((r) => (
                         <button
                             key={r}
@@ -83,7 +83,7 @@ export const Login: React.FC = () => {
                             {r}
                         </button>
                     ))}
-                </div>
+                </div> */}
 
                 {authError && (
                     <div className="mt-2 p-3 bg-red-600 text-white rounded-md text-sm">
