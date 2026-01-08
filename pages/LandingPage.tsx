@@ -31,6 +31,9 @@ export const LandingPage: React.FC = () => {
   const [featuredBlogs, setFeaturedBlogs] = useState<any[]>([]);
   const [contests, setContests] = useState<Contest[]>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [selectedBlog, setSelectedBlog] = useState<any>(null);
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [showAbout, setShowAbout] = useState(false);
   
 const getAuthHeaders = () => {
     const token = localStorage.getItem('auth_token');
@@ -125,7 +128,7 @@ const getAuthHeaders = () => {
   return (
     <div className="font-sans text-slate-900 bg-white">
       {/* Hero Section */}
-      <div className="relative bg-cover bg-center bg-no-repeat h-64 w-full text-white overflow-hidden min-h-[700px] md:bg-center bg-top max-[550px]:min-h-[250px]" style={{ backgroundImage: `url(${landingBG})` }}>
+      <div className="relative bg-cover bg-center bg-no-repeat h-64 w-full text-white min-h-[700px] md:bg-center bg-top max-[550px]:min-h-[250px]" style={{ backgroundImage: `url(${landingBG})` }}>
         {/* Decorative Background Elements */}
         {/* <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-white/5 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none"></div>
         <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-[#7ab84f]/20 rounded-full blur-3xl -ml-20 -mb-20 pointer-events-none"></div> */}
@@ -142,7 +145,7 @@ const getAuthHeaders = () => {
           </div> */}
 
           {/* Menu Pill */}
-          <div className="hidden md:flex items-center space-x-1 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl px-6 py-2 shadow-xl">
+          <div className="hidden md:flex items-center space-x-1 backdrop-blur-md border border-white/20 rounded-xl px-6 py-2 shadow-xl bg-yellow-50/10">
             <Link
               to="/"
               className="px-5 py-2 rounded-xl bg-white/10 text-white text-sm transition-all"
@@ -167,12 +170,12 @@ const getAuthHeaders = () => {
             >
               Job Alert
             </Link>
-            <Link
-              to="/"
+            <button
+              onClick={() => setShowAbout(true)}
               className="px-5 py-2 rounded-xl hover:bg-white/10 text-white/90 hover:text-white text-sm font-medium transition-all"
             >
               About US
-            </Link>
+            </button>
           </div>
 
           {/* Mobile Menu Icon */}
@@ -231,7 +234,7 @@ const getAuthHeaders = () => {
 
         {/* Mobile Menu Dropdown */}
         {isMobileMenuOpen && (
-          <div className="md:hidden absolute top-20 left-4 right-4 bg-white/10 backdrop-blur-md border border-white/20 z-20 shadow-xl rounded-2xl">
+          <div className="md:hidden absolute top-20 left-4 right-4 bg-white/10 backdrop-blur-md border border-white/20 z-20 shadow-xl rounded-2xl max-[550px]:bg-[#4f4848]/40">
             <div className="flex flex-col px-4 py-4 space-y-2">
               <Link
                 to="/"
@@ -261,13 +264,12 @@ const getAuthHeaders = () => {
               >
                 Job Alert
               </Link>
-              <Link
-                to="/"
-                onClick={() => setIsMobileMenuOpen(false)}
+              <button
+                onClick={() => { setShowAbout(true); setIsMobileMenuOpen(false); }}
                 className="px-4 py-2 rounded-lg text-white/90 font-medium hover:bg-white/10 hover:text-white transition-colors"
               >
                 About US
-              </Link>
+              </button>
               <div className="border-t border-white/20 pt-2 mt-2">
                 {user ? (
                   <>
@@ -408,6 +410,7 @@ const getAuthHeaders = () => {
           {featuredBlogs.map((blog, i) => (
             <div
               key={blog.id}
+              onClick={() => setSelectedBlog(blog)}
               className="group cursor-pointer p-4 bg-white border border-slate-200 rounded-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
             >
               <div className="overflow-hidden rounded-2xl mb-4 aspect-[4/3] shadow-md relative">
@@ -474,6 +477,7 @@ const getAuthHeaders = () => {
           {featuredBlogs.map((blog, i) => (
             <div
               key={blog.id}
+              onClick={() => setSelectedBlog(blog)}
               className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 w-full md:h-[290px] cursor-pointer p-4 bg-white border border-slate-200 rounded-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
             >
               <div className="overflow-hidden rounded-2xl mb-4  shadow-md relative">
@@ -727,7 +731,8 @@ const getAuthHeaders = () => {
             {featuredJobs.map((job) => (
               <div
                 key={job.id}
-                className="bg-white border border-slate-200 p-8 rounded-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group"
+                onClick={() => setSelectedJob(job)}
+                className="bg-white border border-slate-200 p-8 rounded-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group cursor-pointer"
               >
                 <div className="flex justify-between items-start mb-6">
                   <div className="w-12 h-12 rounded-xl bg-blue-50 text-[#0065bd] flex items-center justify-center font-bold text-xl group-hover:bg-[#0065bd] group-hover:text-white transition-colors">
@@ -760,8 +765,11 @@ const getAuthHeaders = () => {
                   <span className="text-xs text-slate-400 font-medium">
                     2 days ago
                   </span>
-                  <button className="text-[#0065bd] text-sm font-bold hover:underline">
-                    Apply Now
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); setSelectedJob(job); }}
+                    className="text-[#0065bd] text-sm font-bold hover:underline"
+                  >
+                    View Details
                   </button>
                 </div>
               </div>
@@ -794,6 +802,271 @@ const getAuthHeaders = () => {
           </p>
         </div>
       </div> */}
+
+      {/* About Us Modal */}
+      {showAbout && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-8">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-3xl font-bold text-slate-900">About Vet Forum India</h2>
+                <button 
+                  onClick={() => setShowAbout(false)}
+                  className="p-2 hover:bg-slate-100 rounded-full transition-colors"
+                >
+                  <X size={24} className="text-slate-400" />
+                </button>
+              </div>
+              
+              <div className="space-y-6">
+                <div className="flex items-center gap-4 mb-8">
+                  <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-green-600 rounded-2xl flex items-center justify-center">
+                    <img src={vetLogo} alt="VET FORUM INDIA Logo" className="w-10 h-10" />
+                  </div>
+                  <div>
+                    <h3 className="text-2xl font-bold text-slate-900">VET FORUM INDIA</h3>
+                    <p className="text-green-600 font-semibold">Connecting Veterinary Professionals</p>
+                  </div>
+                </div>
+                
+                <div className="prose max-w-none">
+                  <p className="text-lg text-slate-600 leading-relaxed mb-6">
+                    Vet Forum India is the country's premier digital platform dedicated to connecting veterinary professionals, 
+                    students, and pet owners. We bridge the gap between knowledge sharing, professional networking, and quality pet care.
+                  </p>
+                  
+                  <div className="grid md:grid-cols-2 gap-8 my-8">
+                    <div className="bg-blue-50 p-6 rounded-xl">
+                      <h4 className="text-xl font-bold text-blue-900 mb-3">Our Mission</h4>
+                      <p className="text-blue-700">
+                        To empower veterinary professionals with cutting-edge knowledge, foster meaningful connections, 
+                        and elevate the standard of animal healthcare across India.
+                      </p>
+                    </div>
+                    
+                    <div className="bg-green-50 p-6 rounded-xl">
+                      <h4 className="text-xl font-bold text-green-900 mb-3">Our Vision</h4>
+                      <p className="text-green-700">
+                        To be India's most trusted veterinary community platform, driving innovation and excellence 
+                        in animal healthcare through collaboration and continuous learning.
+                      </p>
+                    </div>
+                  </div>
+                  
+                  <h4 className="text-xl font-bold text-slate-900 mb-4">What We Offer</h4>
+                  <div className="grid md:grid-cols-3 gap-6 mb-8">
+                    <div className="text-center">
+                      <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mx-auto mb-3">
+                        <Users className="text-blue-600" size={24} />
+                      </div>
+                      <h5 className="font-bold text-slate-900 mb-2">Professional Network</h5>
+                      <p className="text-sm text-slate-600">Connect with veterinarians, students, and industry experts</p>
+                    </div>
+                    
+                    <div className="text-center">
+                      <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mx-auto mb-3">
+                        <Edit className="text-green-600" size={24} />
+                      </div>
+                      <h5 className="font-bold text-slate-900 mb-2">Knowledge Sharing</h5>
+                      <p className="text-sm text-slate-600">Publish articles, share experiences, and learn from peers</p>
+                    </div>
+                    
+                    <div className="text-center">
+                      <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center mx-auto mb-3">
+                        <Trophy className="text-orange-600" size={24} />
+                      </div>
+                      <h5 className="font-bold text-slate-900 mb-2">Career Growth</h5>
+                      <p className="text-sm text-slate-600">Find job opportunities and advance your veterinary career</p>
+                    </div>
+                  </div>
+                  
+                  <p className="text-slate-600 leading-relaxed">
+                    Join thousands of veterinary professionals who trust Vet Forum India for their professional development, 
+                    networking needs, and staying updated with the latest in veterinary medicine. Together, we're building 
+                    a stronger, more connected veterinary community across India.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Blog Detail Modal */}
+      {selectedBlog && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-8">
+              <div className="flex justify-between items-start mb-6">
+                <div className="flex-1">
+                  <div className="text-xs font-bold text-[#7ab84f] mb-2 uppercase tracking-wide">
+                    Veterinary Medicine
+                  </div>
+                  <h2 className="text-3xl font-bold text-slate-900 mb-4">{selectedBlog.title}</h2>
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-500">
+                      {(selectedBlog.authorName || 'A').charAt(0)}
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-900">{selectedBlog.authorName || 'Anonymous'}</p>
+                      <p className="text-slate-400 text-sm">
+                        {new Date(selectedBlog.createdAt || Date.now()).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setSelectedBlog(null)}
+                  className="p-2 hover:bg-slate-100 rounded-full transition-colors ml-4"
+                >
+                  <X size={24} className="text-slate-400" />
+                </button>
+              </div>
+              
+              {selectedBlog.imageUrl && (
+                <div className="mb-6">
+                  <img 
+                    src={selectedBlog.imageUrl} 
+                    alt={selectedBlog.title}
+                    className="w-full h-64 object-cover rounded-xl"
+                  />
+                </div>
+              )}
+              
+              <div className="prose max-w-none">
+                <p className="text-lg text-slate-600 leading-relaxed whitespace-pre-wrap">
+                  {selectedBlog.content}
+                </p>
+              </div>
+              
+              <div className="mt-8 pt-6 border-t border-slate-200">
+                <h3 className="text-xl font-bold text-slate-900 mb-4">Suggested Blogs</h3>
+                <div className="grid md:grid-cols-2 gap-4">
+                  {featuredBlogs.filter(blog => blog.id !== selectedBlog.id).slice(0, 2).map((blog, i) => (
+                    <div 
+                      key={blog.id}
+                      onClick={() => setSelectedBlog(blog)}
+                      className="flex gap-4 p-4 bg-slate-50 rounded-xl hover:bg-slate-100 cursor-pointer transition-colors"
+                    >
+                      <img 
+                        src={blog.imageUrl || `https://images.unsplash.com/photo-1576201836106-db1758fd1c97?q=80&w=200&auto=format&fit=crop&random=${i}`}
+                        alt={blog.title}
+                        className="w-16 h-16 object-cover rounded-lg"
+                      />
+                      <div className="flex-1">
+                        <h4 className="font-bold text-slate-900 text-sm mb-1 line-clamp-2">{blog.title}</h4>
+                        <p className="text-xs text-slate-500">{(blog.authorName || 'Anonymous')}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Job Detail Modal */}
+      {selectedJob && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-8">
+              <div className="flex justify-between items-start mb-6">
+                <div className="flex-1">
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="w-16 h-16 rounded-xl bg-blue-50 text-[#0065bd] flex items-center justify-center font-bold text-2xl">
+                      {selectedJob.organization.charAt(0)}
+                    </div>
+                    <div>
+                      <h2 className="text-2xl font-bold text-slate-900">{selectedJob.title}</h2>
+                      <p className="text-lg text-slate-600">{selectedJob.organization}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex flex-wrap gap-2 mb-6">
+                    <span className="bg-green-50 text-green-700 text-xs font-bold px-3 py-1 rounded-full">
+                      {selectedJob.type}
+                    </span>
+                    <span className="bg-blue-50 text-blue-700 text-xs font-bold px-3 py-1 rounded-full">
+                      {selectedJob.location}
+                    </span>
+                    <span className="bg-orange-50 text-orange-700 text-xs font-bold px-3 py-1 rounded-full">
+                      {selectedJob.experience}
+                    </span>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setSelectedJob(null)}
+                  className="p-2 hover:bg-slate-100 rounded-full transition-colors ml-4"
+                >
+                  <X size={24} className="text-slate-400" />
+                </button>
+              </div>
+              
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">Job Description</h3>
+                  <p className="text-slate-600 leading-relaxed">
+                    {selectedJob.description || 'We are looking for a dedicated veterinary professional to join our team. The ideal candidate will have strong clinical skills, excellent communication abilities, and a passion for animal care.'}
+                  </p>
+                </div>
+                
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div>
+                    <h4 className="font-bold text-slate-900 mb-2">Requirements</h4>
+                    <ul className="text-sm text-slate-600 space-y-1">
+                      <li>• {selectedJob.qualification || 'BVSc & AH or equivalent degree'}</li>
+                      <li>• {selectedJob.experience} of experience</li>
+                      <li>• Valid veterinary license</li>
+                      <li>• Strong communication skills</li>
+                    </ul>
+                  </div>
+                  
+                  <div>
+                    <h4 className="font-bold text-slate-900 mb-2">Benefits</h4>
+                    <ul className="text-sm text-slate-600 space-y-1">
+                      <li>• Competitive salary: {selectedJob.salary || 'As per industry standards'}</li>
+                      <li>• Health insurance</li>
+                      <li>• Professional development</li>
+                      <li>• Flexible working hours</li>
+                    </ul>
+                  </div>
+                </div>
+                
+                <div className="pt-6 border-t border-slate-200">
+                  <button className="w-full bg-[#0065bd] text-white py-3 px-6 rounded-xl font-bold hover:bg-blue-700 transition-colors">
+                    Apply Now
+                  </button>
+                </div>
+                
+                <div className="pt-6 border-t border-slate-200">
+                  <h3 className="text-lg font-bold text-slate-900 mb-4">Similar Jobs</h3>
+                  <div className="space-y-3">
+                    {featuredJobs.filter(job => job.id !== selectedJob.id).slice(0, 2).map((job) => (
+                      <div 
+                        key={job.id}
+                        onClick={() => setSelectedJob(job)}
+                        className="flex items-center gap-4 p-4 bg-slate-50 rounded-xl hover:bg-slate-100 cursor-pointer transition-colors"
+                      >
+                        <div className="w-12 h-12 rounded-lg bg-blue-50 text-[#0065bd] flex items-center justify-center font-bold">
+                          {job.organization.charAt(0)}
+                        </div>
+                        <div className="flex-1">
+                          <h4 className="font-bold text-slate-900 text-sm">{job.title}</h4>
+                          <p className="text-xs text-slate-500">{job.organization} • {job.location}</p>
+                        </div>
+                        <span className="text-xs bg-green-50 text-green-700 px-2 py-1 rounded-full font-medium">
+                          {job.type}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Footer */}
       <footer className="bg-gradient-to-r from-blue-50 via-white to-green-50 border-t border-slate-200 pt-16 md:pt-20 pb-8">

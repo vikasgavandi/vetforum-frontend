@@ -12,7 +12,7 @@ export const Login: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState(''); // Added for UI completeness
   const [role, setRole] = useState<UserRole>(UserRole.USER);
-  const { login } = useAuth();
+    const { login, authError, clearAuthError } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -20,8 +20,6 @@ export const Login: React.FC = () => {
     const success = await login(email, role, password);
     if (success) {
       navigate('/');
-    } else {
-      alert('Login failed. Please try "admin@vetconnect.com"');
     }
   };
 
@@ -52,7 +50,7 @@ export const Login: React.FC = () => {
                         type="text" 
                         required 
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => { setEmail(e.target.value); if (clearAuthError) clearAuthError(); }}
                         className="w-full bg-white/10 border border-white/20 rounded-xl py-4 pl-12 pr-4 text-white placeholder-white/50 focus:outline-none focus:bg-white/20 focus:border-white/40 transition-all"
                         placeholder="Enter your username or email"
                     />
@@ -63,7 +61,7 @@ export const Login: React.FC = () => {
                     <input 
                         type="password" 
                         value={password}
-                        onChange={(e) => setPassword(e.target.value)}
+                        onChange={(e) => { setPassword(e.target.value); if (clearAuthError) clearAuthError(); }}
                         className="w-full bg-white/10 border border-white/20 rounded-xl py-4 pl-12 pr-4 text-white placeholder-white/50 focus:outline-none focus:bg-white/20 focus:border-white/40 transition-all"
                         placeholder="Enter your password"
                     />
@@ -75,7 +73,7 @@ export const Login: React.FC = () => {
                         <button
                             key={r}
                             type="button"
-                            onClick={() => setRole(r)}
+                            onClick={() => { setRole(r); if (clearAuthError) clearAuthError(); }}
                             className={`flex-1 py-1 text-xs font-medium rounded capitalize transition-all ${
                                 role === r 
                                 ? 'bg-white text-[#0065bd] shadow-sm' 
@@ -86,6 +84,12 @@ export const Login: React.FC = () => {
                         </button>
                     ))}
                 </div>
+
+                {authError && (
+                    <div className="mt-2 p-3 bg-red-600 text-white rounded-md text-sm">
+                        {authError}
+                    </div>
+                )}
 
                 <button 
                     type="submit" 

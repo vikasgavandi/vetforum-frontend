@@ -228,7 +228,14 @@ export const Blogs: React.FC = () => {
               <button 
                 onClick={() => {
                   setSelectedBlog(null);
-                  handleEditInitiation(selectedBlog);
+                  setEditingId(selectedBlog.id);
+                  setBlogTitle(selectedBlog.title);
+                  setBlogSubtitle(selectedBlog.subtitle || '');
+                  setBlogTags(selectedBlog.tags ? selectedBlog.tags.join(', ') : '');
+                  setBlogContent(selectedBlog.content);
+                  setSelectedImage(selectedBlog.featuredImage);
+                  setIsCreating(true);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className="absolute top-4 right-4 bg-white/20 hover:bg-white/30 text-white p-2 rounded-full backdrop-blur-sm transition-colors"
               >

@@ -7,7 +7,7 @@ import vetLogo from '../images/vetLogo.svg';
 
 export const Register: React.FC = () => {
   const navigate = useNavigate();
-  const { register } = useAuth();
+  const { register, authError, clearAuthError } = useAuth();
 
   // Step Management
   const [role, setRole] = useState<"veterinarian" | "non-veterinarian" | null>(
@@ -44,10 +44,11 @@ export const Register: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
 const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-        const selectedFile = e.target.files[0];
-        setFormData(prev => ({ ...prev, document: selectedFile }));
-    }
+  if (e.target.files && e.target.files[0]) {
+    const selectedFile = e.target.files[0];
+    setFormData(prev => ({ ...prev, document: selectedFile }));
+    if (clearAuthError) clearAuthError();
+  }
 };
 
 const triggerFileInput = () => {
@@ -59,11 +60,58 @@ const triggerFileInput = () => {
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    if (clearAuthError) clearAuthError();
   };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    
+    // Validate role selection
+    if (!role) {
+      setError("Please select whether you are a veterinarian or not");
+      return;
+    }
+    
+    // Validate veterinarian type if user is a veterinarian
+    if (role === "veterinarian" && !vetType) {
+      setError("Please select whether you are a student or graduated");
+      return;
+    }
+    
+    // Validate required fields for students
+    if (role === "veterinarian" && vetType === VetType.STUDENT) {
+      if (!formData.college.trim()) {
+        setError("College name is required for students");
+        return;
+      }
+      if (!formData.university.trim()) {
+        setError("University name is required for students");
+        return;
+      }
+      if (!formData.studentId.trim()) {
+        setError("Student ID is required for students");
+        return;
+      }
+    }
+    
+    // Validate required fields for graduated veterinarians
+    if (role === "veterinarian" && vetType === VetType.GRADUATED) {
+      if (!formData.qualification.trim()) {
+        setError("Qualification is required for graduated veterinarians");
+        return;
+      }
+      if (!formData.vetRegNo.trim()) {
+        setError("Veterinary registration number is required for graduated veterinarians");
+        return;
+      }
+    }
+    
+    // Validate document upload for veterinarians
+    if (role === "veterinarian" && !formData.document) {
+      setError("Proof document is required for veterinarians");
+      return;
+    }
     
     // Basic validation
     if (formData.password !== formData.confirmPassword) {
@@ -116,7 +164,7 @@ const triggerFileInput = () => {
 
     const result = await register(newUser);
     if (result.success) {
-      navigate("/");
+      navigate("/login");
     } else {
       setError(result.error || "Registration failed");
     }
@@ -139,7 +187,7 @@ const triggerFileInput = () => {
             India
           </h1>
           <p className="text-blue-100 text-lg">
-            Connect, Learn and Grow with the largest veterinary community.
+           Let's Connect with purpose, Innovate with passion and Elevate our shared vision.
           </p>
         </div>
         <div className="text-sm text-blue-200">
@@ -273,12 +321,12 @@ const triggerFileInput = () => {
             {/* Role Question */}
             <div className="space-y-3">
               <label className="text-base font-bold text-slate-800">
-                Are you a Veterinarian?
+                Are you a Veterinarian? *
               </label>
               <div className="flex gap-4">
                 <button
                   type="button"
-                  onClick={() => setRole("veterinarian")}
+                  onClick={() => { setRole("veterinarian"); if (clearAuthError) clearAuthError(); }}
                   className={`flex-1 py-3 px-4 rounded-xl border-2 font-semibold transition-all flex items-center justify-center gap-2
                                 ${
                                   role === "veterinarian"
@@ -296,7 +344,7 @@ const triggerFileInput = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRole("non-veterinarian")}
+                  onClick={() => { setRole("non-veterinarian"); if (clearAuthError) clearAuthError(); }}
                   className={`flex-1 py-3 px-4 rounded-xl border-2 font-semibold transition-all flex items-center justify-center gap-2
                                 ${
                                   role === "non-veterinarian"
@@ -320,12 +368,12 @@ const triggerFileInput = () => {
               <div className="bg-slate-50 p-6 rounded-xl border border-slate-200 space-y-6 animate-in fade-in">
                 <div className="space-y-3">
                   <label className="text-sm font-bold text-slate-700">
-                    Are you a Student or Graduated?
+                    Are you a Student or Graduated? *
                   </label>
                   <div className="flex gap-4">
                     <button
                       type="button"
-                      onClick={() => setVetType(VetType.STUDENT)}
+                      onClick={() => { setVetType(VetType.STUDENT); if (clearAuthError) clearAuthError(); }}
                       className={`px-4 py-2 rounded-lg text-sm font-medium border ${
                         vetType === VetType.STUDENT
                           ? "bg-[#0065bd] text-white border-[#0065bd]"
@@ -336,7 +384,7 @@ const triggerFileInput = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setVetType(VetType.GRADUATED)}
+                      onClick={() => { setVetType(VetType.GRADUATED); if (clearAuthError) clearAuthError(); }}
                       className={`px-4 py-2 rounded-lg text-sm font-medium border ${
                         vetType === VetType.GRADUATED
                           ? "bg-[#0065bd] text-white border-[#0065bd]"
@@ -369,33 +417,36 @@ const triggerFileInput = () => {
                     </div>
                     <div className="space-y-2">
                       <label className="text-sm font-semibold text-slate-600">
-                        College Name
+                        College Name *
                       </label>
                       <input
                         type="text"
                         name="college"
+                        required
                         className="w-full bg-white border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
                         onChange={handleInputChange}
                       />
                     </div>
                     <div className="space-y-2">
                       <label className="text-sm font-semibold text-slate-600">
-                        University
+                        University *
                       </label>
                       <input
                         type="text"
                         name="university"
+                        required
                         className="w-full bg-white border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
                         onChange={handleInputChange}
                       />
                     </div>
                     <div className="space-y-2">
                       <label className="text-sm font-semibold text-slate-600">
-                        Student ID Number
+                        Student ID Number *
                       </label>
                       <input
                         type="text"
                         name="studentId"
+                        required
                         className="w-full bg-white border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
                         onChange={handleInputChange}
                       />
@@ -407,11 +458,12 @@ const triggerFileInput = () => {
                   <>
                     <div className="space-y-2">
                       <label className="text-sm font-semibold text-slate-600">
-                        Degree / Qualification
+                        Degree / Qualification *
                       </label>
                       <input
                         type="text"
                         name="qualification"
+                        required
                         placeholder="e.g. BVSc & AH"
                         className="w-full bg-white border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
                         onChange={handleInputChange}
@@ -419,11 +471,12 @@ const triggerFileInput = () => {
                     </div>
                     <div className="space-y-2">
                       <label className="text-sm font-semibold text-slate-600">
-                        Veterinary Registration / IVC Number
+                        Veterinary Registration / IVC Number *
                       </label>
                       <input
                         type="text"
                         name="vetRegNo"
+                        required
                         className="w-full bg-white border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#0065bd]"
                         onChange={handleInputChange}
                       />
@@ -433,7 +486,7 @@ const triggerFileInput = () => {
 
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-slate-600">
-                    Proof Document Upload
+                    Proof Document Upload *
                   </label>
                   <p className="text-xs text-slate-400 mb-2">
                     Attach valid proof (Student ID, Marks Card, Degree
@@ -447,16 +500,23 @@ const triggerFileInput = () => {
                     accept=".pdf,.jpg,.jpeg,.png" // Optional: limit file types
                   />
                   <div 
-        onClick={triggerFileInput}
-        className={`border-2 border-dashed rounded-lg p-6 flex flex-col items-center justify-center transition-colors cursor-pointer
-            ${formData.document ? 'border-green-500 bg-green-50' : 'border-slate-300 bg-white hover:border-[#0065bd] hover:text-[#0065bd] text-slate-500'}`}
-    >
+                    onClick={triggerFileInput}
+                    className={`border-2 border-dashed rounded-lg p-6 flex flex-col items-center justify-center transition-colors cursor-pointer
+                      ${formData.document ? 'border-green-500 bg-green-50' : 'border-slate-300 bg-white hover:border-[#0065bd] hover:text-[#0065bd] text-slate-500'}`}
+                  >
         <Upload size={24} className="mb-2" />
         <span className="text-sm">
             {formData.document ? `Selected: ${formData.document.name}` : 'Click to upload document'}
         </span>
     </div>
                 </div>
+              </div>
+            )}
+
+            {/* Server-side / Auth error from context */}
+            {authError && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+                {authError}
               </div>
             )}
 

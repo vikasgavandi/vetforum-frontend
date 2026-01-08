@@ -6,6 +6,8 @@ import { MOCK_USERS } from '../services/mockDatabase';
 interface AuthContextType {
   user: User | null;
   login: (email: string, role: UserRole, password:string) => Promise<boolean>;
+  authError?: string | null;
+  clearAuthError?: () => void;
   logout: () => void;
   register: (userData: any) => Promise<{ success: boolean; error?: string }>;
   updateUser: (updatedData: any) => Promise<{ success: boolean; error?: string }>;
@@ -18,6 +20,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
     const storedUser = localStorage.getItem('vet_app_user');
@@ -57,26 +60,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (email: string, role: UserRole, password: string): Promise<boolean> => {
     setIsLoading(true);
+    setAuthError(null);
     try {
       const response = await fetch('https://vetforumindia.com/api/vetforumindia/v1/authentication/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, role: role}),
       });
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error('Login failed');
+        const errorMessage = data?.message || data?.error || `Login failed (${response.status})`;
+        setAuthError(errorMessage);
+        return false;
       }
 
-      const data = await response.json();
-      
-      setUser(data.user);
-      localStorage.setItem('vet_app_user', JSON.stringify(data.user));
-      localStorage.setItem('auth_token', data.token);
+      if (data.user && data.token) {
+        setUser(data.user);
+        localStorage.setItem('vet_app_user', JSON.stringify(data.user));
+        localStorage.setItem('auth_token', data.token);
+        setAuthError(null);
+        return true;
+      }
 
-      return true;
+      const fallbackError = data?.error || 'Login failed';
+      setAuthError(fallbackError);
+      return false;
     } catch (error) {
       console.error("Login Error:", error);
+      const message = error instanceof Error ? error.message : 'Network error occurred';
+      setAuthError(message);
       return false;
     } finally {
       setIsLoading(false);
@@ -189,7 +202,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, register, updateUser, fetchProfile, isLoading }}>
+    <AuthContext.Provider value={{ user, login, logout, register, updateUser, fetchProfile, isLoading, authError, clearAuthError: () => setAuthError(null) }}>
       {children}
     </AuthContext.Provider>
   );
