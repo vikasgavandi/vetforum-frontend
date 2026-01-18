@@ -65,12 +65,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         <nav className="flex-1 px-4 py-2 overflow-y-auto custom-scrollbar">
           <p className="px-4 text-xs font-bold text-slate-400 uppercase mb-4 tracking-wider">Main Menu</p>
           {(user.isVeterinarian || user.isAdmin) && <NavItem to="/dashboard" icon={Home} label="Dashboard" />}
-          {(user.isVeterinarian || user.isAdmin) && <NavItem to="/feed" icon={Activity} label="Social Feed" />}
+          <NavItem to="/feed" icon={Activity} label="Social Feed" />
           {(user.isVeterinarian || user.isAdmin) && <NavItem to="/contests" icon={Trophy} label="Contests" />}
           <NavItem to="/consultations" icon={Calendar} label="Experts" />
           
-          <p className="px-4 text-xs font-bold text-slate-400 uppercase mb-4 mt-8 tracking-wider">Resources</p>
-          {(user.isVeterinarian || user.isAdmin) && <NavItem to="/blogs" icon={Newspaper} label="Blogs & Articles" />}
+          <p className="px-4 text-xs font-bold text-slate-400 uppercase mb-4 mt-8 tracking-wider">Elevate</p>
+          <NavItem to="/blogs" icon={Newspaper} label="Blogs & Articles" />
           {(user.isVeterinarian || user.isAdmin) && <NavItem to="/announcements" icon={Megaphone} label="Announcements" />}
           {(user.isVeterinarian || user.isAdmin) && <NavItem to="/jobs" icon={Briefcase} label="Jobs" />}
           
