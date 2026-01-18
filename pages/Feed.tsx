@@ -174,7 +174,7 @@ export const Feed: React.FC = () => {
 
   const handleAddComment = async (postId: string) => {
     const content = newComment[postId]?.trim();
-    if (!content) return;
+    if (!content || isCommenting[postId]) return;
 
     setIsCommenting(prev => ({ ...prev, [postId]: true }));
     try {
@@ -192,6 +192,9 @@ export const Feed: React.FC = () => {
           [postId]: [newCommentData, ...(prev[postId] || [])]
         }));
         setNewComment(prev => ({ ...prev, [postId]: '' }));
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Failed to add comment:', errorData.message || response.statusText);
       }
     } catch (err) {
       console.error('Failed to add comment:', err);
