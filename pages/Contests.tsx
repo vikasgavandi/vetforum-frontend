@@ -605,9 +605,9 @@ export const Contests: React.FC = () => {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
         <div>
            <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-             All Quiz Cards <span className="text-blue-500"><CheckCircle size={20} className="inline"/></span>
+            Evolve <span className="text-blue-500"><CheckCircle size={20} className="inline"/></span>
            </h1>
-           <p className="text-slate-500 mt-1">Join contests, win prizes, and earn credits.</p>
+           <p className="text-slate-500 mt-1">Expand Your Horizons.</p>
         </div>
         {isAdmin && (
             <button 

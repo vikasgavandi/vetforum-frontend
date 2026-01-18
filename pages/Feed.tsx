@@ -223,7 +223,7 @@ export const Feed: React.FC = () => {
                         onChange={(e) => setNewPostContent(e.target.value)}
                     />
                     
-                    {selectedImage && (
+                    {/* {selectedImage && (
                       <div className="relative mt-3 mb-2">
                         <img src={selectedImage} alt="Preview" className="w-full max-h-60 object-cover rounded-lg border border-slate-200" />
                         <button 
@@ -234,10 +234,10 @@ export const Feed: React.FC = () => {
                           <X size={16}/>
                         </button>
                       </div>
-                    )}
+                    )} */}
 
-                    <div className="flex justify-between items-center mt-3">
-                        <input 
+                    <div className="flex justify-end items-center mt-3">
+                        {/* <input 
                           type="file" 
                           ref={fileInputRef} 
                           hidden 
@@ -251,7 +251,7 @@ export const Feed: React.FC = () => {
                         >
                             <ImageIcon size={18} />
                             <span>Add Photo</span>
-                        </button>
+                        </button> */}
                         <button 
                             type="submit" 
                             disabled={(!newPostContent.trim() && !selectedImage) || isPosting}

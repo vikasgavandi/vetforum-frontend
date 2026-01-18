@@ -3,7 +3,8 @@ import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ShieldCheck, Upload, CheckCircle } from "lucide-react";
 import { UserRole, VetType } from "../types";
-import vetLogo from '../images/vetLogo.svg';
+// import vetLogo from '../images/vetLogo.svg';
+import vetfulllogo from '../images/Vet forum india logo final.svg';
 
 export const Register: React.FC = () => {
   const navigate = useNavigate();
@@ -175,23 +176,23 @@ const triggerFileInput = () => {
       {/* Left Sidebar */}
       <div className="hidden md:flex w-1/3 bg-[#0065bd] flex-col justify-between p-12 text-white">
         <div>
-          <div className="w-32 h-32 bg-white rounded-full flex items-center justify-center p-3 mb-6">
+          <div className="flex items-center justify-center p-3 mb-6">
             {/* <ShieldCheck className="text-[#0065bd]" size={40} /> */}
-            <img src={vetLogo} />
+            <img src={vetfulllogo} />
           </div>
-          <h1 className="text-4xl font-bold mb-4">
+          {/* <h1 className="text-4xl font-bold mb-4">
             Join
             <br />
             Vet Forum
             <br />
             India
-          </h1>
+          </h1> */}
           <p className="text-blue-100 text-lg">
            Let's Connect with purpose, Innovate with passion and Elevate our shared vision.
           </p>
         </div>
         <div className="text-sm text-blue-200">
-          © 2024 Vet Connect Pro. All rights reserved.
+          @2026 Vet Forum India. All Rights Reserved. Empowering & Connecting Veterinary Professionals Across India.
         </div>
       </div>
 

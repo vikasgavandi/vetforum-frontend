@@ -65,13 +65,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         <nav className="flex-1 px-4 py-2 overflow-y-auto custom-scrollbar">
           <p className="px-4 text-xs font-bold text-slate-400 uppercase mb-4 tracking-wider">Main Menu</p>
           {(user.isVeterinarian || user.isAdmin) && <NavItem to="/dashboard" icon={Home} label="Dashboard" />}
-          <NavItem to="/feed" icon={Activity} label="Social Feed" />
+          {(user.isVeterinarian || user.isAdmin) && <NavItem to="/feed" icon={Activity} label="Social Feed" />}
           {(user.isVeterinarian || user.isAdmin) && <NavItem to="/contests" icon={Trophy} label="Contests" />}
-          <NavItem to="/consultations" icon={Calendar} label="Consultations" />
+          <NavItem to="/consultations" icon={Calendar} label="Experts" />
           
           <p className="px-4 text-xs font-bold text-slate-400 uppercase mb-4 mt-8 tracking-wider">Resources</p>
-          <NavItem to="/blogs" icon={Newspaper} label="Blogs & Articles" />
-          <NavItem to="/announcements" icon={Megaphone} label="Announcements" />
+          {(user.isVeterinarian || user.isAdmin) && <NavItem to="/blogs" icon={Newspaper} label="Blogs & Articles" />}
+          {(user.isVeterinarian || user.isAdmin) && <NavItem to="/announcements" icon={Megaphone} label="Announcements" />}
           {(user.isVeterinarian || user.isAdmin) && <NavItem to="/jobs" icon={Briefcase} label="Jobs" />}
           
           <p className="px-4 text-xs font-bold text-slate-400 uppercase mb-4 mt-8 tracking-wider">Account</p>
@@ -156,11 +156,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         {isMobileMenuOpen && (
           <div className="md:hidden absolute top-16 left-0 w-full h-[calc(100vh-64px)] bg-white z-50 p-4 space-y-2 overflow-y-auto shadow-xl">
              {(user.isVeterinarian || user.isAdmin) && <NavItem to="/dashboard" icon={Home} label="Dashboard" />}
-             <NavItem to="/feed" icon={Activity} label="Feed" />
+             {(user.isVeterinarian || user.isAdmin) && <NavItem to="/feed" icon={Activity} label="Feed" />}
              {(user.isVeterinarian || user.isAdmin) && <NavItem to="/contests" icon={Trophy} label="Contests" />}
-             <NavItem to="/consultations" icon={Calendar} label="Consultations" />
-             <NavItem to="/blogs" icon={Newspaper} label="Blogs" />
-             <NavItem to="/announcements" icon={Megaphone} label="Announcements" />
+             <NavItem to="/consultations" icon={Calendar} label="Experts" />
+             {(user.isVeterinarian || user.isAdmin) && <NavItem to="/blogs" icon={Newspaper} label="Blogs" />}
+             {(user.isVeterinarian || user.isAdmin) && <NavItem to="/announcements" icon={Megaphone} label="Announcements" />}
              {(user.isVeterinarian || user.isAdmin) && <NavItem to="/jobs" icon={Briefcase} label="Jobs" />}
              <NavItem to="/profile" icon={FileText} label="Profile" />
              <button onClick={handleLogout} className="flex items-center space-x-3 px-4 py-3 text-red-600 w-full hover:bg-red-50 rounded-xl transition-colors">

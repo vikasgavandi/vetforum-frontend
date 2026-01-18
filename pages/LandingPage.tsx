@@ -16,24 +16,32 @@ import {
   Clock,
   Users,
   Edit,
-  Heart
+  Heart,
+  MessageCircle
 } from "lucide-react";
 import { MOCK_JOBS, MOCK_POSTS, MOCK_CONTESTS } from "../services/mockDatabase";
 import { useAuth } from "../context/AuthContext";
 import { Contest, Job } from '../types';
 import landingBG from '../images/landingBG.svg';
 import vetLogo from '../images/vetLogo.svg';
+import  vetfulllogo from "../images/Vet forum india logo final.svg";
 
 
 export const LandingPage: React.FC = () => {
   const { user, isLoading } = useAuth();
   const [featuredJobs, setFeaturedJobs] = useState<Job[]>([]);
   const [featuredBlogs, setFeaturedBlogs] = useState<any[]>([]);
+  const [featuredFeeds, setFeaturedFeeds] = useState<any[]>([]);
   const [contests, setContests] = useState<Contest[]>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedBlog, setSelectedBlog] = useState<any>(null);
+  const [selectedFeed, setSelectedFeed] = useState<any>(null);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [showAbout, setShowAbout] = useState(false);
+  const [showContact, setShowContact] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
+  const [expandedFeeds, setExpandedFeeds] = useState<Set<string>>(new Set());
   
 const getAuthHeaders = () => {
     const token = localStorage.getItem('auth_token');
@@ -44,6 +52,18 @@ const getAuthHeaders = () => {
   };
   // const filteredContests = contests.filter(c => c.status === activeTab);
   const isAdmin = user?.role === 'admin';
+
+  const toggleExpandFeed = (feedId: string) => {
+    setExpandedFeeds(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(feedId)) {
+        newSet.delete(feedId);
+      } else {
+        newSet.add(feedId);
+      }
+      return newSet;
+    });
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -91,6 +111,28 @@ const getAuthHeaders = () => {
       } catch (err) {
         console.error('Blogs fetch error:', err);
         setFeaturedBlogs(MOCK_POSTS.filter((p) => p.type === "blog").slice(0, 3));
+      }
+
+      // Fetch feeds
+      try {
+        const feedsResponse = await fetch("https://vetforumindia.com/api/vetforumindia/v1/posts", {
+          headers: getAuthHeaders()
+        });
+        if (feedsResponse.ok) {
+          const feedsData = await feedsResponse.json();
+          const feeds = Array.isArray(feedsData) ? feedsData : feedsData.data || [];
+          if (feeds.length > 0) {
+            setFeaturedFeeds(feeds.slice(0, 3));
+          } else {
+            setFeaturedFeeds(MOCK_POSTS.filter((p) => p.type === "post").slice(0, 3));
+          }
+        } else {
+          console.warn('Posts API requires authentication, using mock data');
+          setFeaturedFeeds(MOCK_POSTS.filter((p) => p.type === "post").slice(0, 3));
+        }
+      } catch (err) {
+        console.error('Feeds fetch error:', err);
+        setFeaturedFeeds(MOCK_POSTS.filter((p) => p.type === "post").slice(0, 3));
       }
 
       // Fetch jobs
@@ -391,6 +433,102 @@ const getAuthHeaders = () => {
         </div> */}
       </div>
 
+      {/* Book Appointment Section - Only for logged in users */}
+      {user && (
+        <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-16 py-12 md:py-16">
+          <h3 className="text-xl md:text-2xl font-bold text-slate-900 mb-6 md:mb-8">Book Appointment</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+            {[
+              {
+                id: 1,
+                name: "Dr. Shruti Kedia",
+                specialization: "Small Animal Surgery",
+                rating: 4.8,
+                reviews: 124,
+                availability: "Next Available",
+                image: "https://i.pravatar.cc/150?u=1"
+              },
+              {
+                id: 2,
+                name: "Dr. Mahammadk",
+                specialization: "Veterinary Medicine", 
+                rating: 4.9,
+                reviews: 89,
+                availability: "Next Available",
+                image: "https://i.pravatar.cc/150?u=2"
+              },
+              {
+                id: 3,
+                name: "Dr. Greenwood",
+                specialization: "Emergency Care",
+                rating: 4.7,
+                reviews: 156,
+                availability: "Next Available",
+                image: "https://i.pravatar.cc/150?u=3"
+              }
+            ].map((doctor) => (
+              <div key={doctor.id} className="bg-white border border-slate-200 rounded-2xl p-4 md:p-6 hover:shadow-lg transition-all">
+                <div className="flex flex-col md:flex-row items-start md:items-center gap-3 md:gap-4 mb-4">
+                  <img 
+                    src={doctor.image} 
+                    alt={doctor.name}
+                    className="w-12 h-12 md:w-16 md:h-16 rounded-full object-cover"
+                  />
+                  <div className="flex-1 w-full">
+                    <h4 className="font-bold text-slate-900 text-sm md:text-base">{doctor.name}</h4>
+                    <p className="text-xs md:text-sm text-slate-500">{doctor.specialization}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <div className="flex items-center gap-1">
+                        {[...Array(5)].map((_, i) => (
+                          <span key={i} className={`text-xs ${i < Math.floor(doctor.rating) ? 'text-yellow-400' : 'text-slate-300'}`}>★</span>
+                        ))}
+                      </div>
+                      <span className="text-xs text-slate-500">({doctor.reviews})</span>
+                    </div>
+                  </div>
+                  <Heart className="w-5 h-5 text-slate-300 hover:text-red-500 cursor-pointer" />
+                </div>
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-2 md:gap-0 mt-4">
+                  <span className="text-xs md:text-sm text-green-600 font-medium">{doctor.availability}</span>
+                  <button className="bg-green-600 text-white px-4 py-2 rounded-lg text-xs md:text-sm font-medium hover:bg-green-700 transition-colors w-full md:w-auto">
+                    Book Now
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Announcements Section - Only for logged in users */}
+      
+        <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-16 py-12 md:py-16">
+          <h3 className="text-xl md:text-2xl font-bold text-slate-900 mb-6 md:mb-8">Announcements</h3>
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 md:p-8">
+            <div className="flex flex-col md:flex-row items-start gap-4 md:gap-6">
+              <div className="w-16 h-16 md:w-20 md:h-20 bg-blue-50 rounded-2xl flex items-center justify-center flex-shrink-0">
+                <div className="w-10 h-10 md:w-12 md:h-12 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold text-base md:text-lg">
+                  A
+                </div>
+              </div>
+              <div className="flex-1 w-full">
+                <h4 className="text-lg md:text-xl font-bold text-slate-900 mb-2 md:mb-3">Announcements</h4>
+                <p className="text-sm md:text-base text-slate-600 leading-relaxed mb-3 md:mb-4 line-clamp-3 md:line-clamp-none">
+                  The rise of RESTful APIs has been met by a rise in tools for creating, testing, and managing them. 
+                  Whether you're an API newbie or an expert, we've put together a comprehensive list of the best REST API tools 
+                  to help you build your next project. From design and development to testing and monitoring, 
+                  these tools will help you create robust, scalable APIs that meet your users' needs.
+                </p>
+                <div className="flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-4 text-xs md:text-sm text-slate-500">
+                  <span>Posted 2 hours ago</span>
+                  <span className="hidden md:inline">•</span>
+                  <span>By Admin</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
       {/* Featured Articles Section */}
       <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-16 py-24">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-12 gap-4">
@@ -466,168 +604,123 @@ const getAuthHeaders = () => {
             <h3 className="text-3xl md:text-4xl font-bold text-slate-900">Feeds </h3>
           </div>
           <Link
-            to="/blogs"
+            to="/feed"
             className="text-slate-500 hover:text-[#0065bd] font-bold flex items-center gap-2 transition-colors text-sm md:text-base"
           >
             View all feeds <ArrowUpRight size={18} />
           </Link>
         </div>
 
-        <div className="flex flex-col gap-4 md:gap-8 pb-4">
-          {featuredBlogs.map((blog, i) => (
-            <div
-              key={blog.id}
-              onClick={() => setSelectedBlog(blog)}
-              className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 w-full md:h-[290px] cursor-pointer p-4 bg-white border border-slate-200 rounded-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
-            >
-              <div className="overflow-hidden rounded-2xl mb-4  shadow-md relative">
-                <img
-                  src={
-                    blog.imageUrl ||
-                    `https://images.unsplash.com/photo-1576201836106-db1758fd1c97?q=80&w=800&auto=format&fit=crop&random=${i}`
-                  }
-                  alt="Article"
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                />
-                <div className="absolute inset-0 bg-black/10 group-hover:bg-black/0 transition-colors"></div>
-              </div>
-              <div>
-                <div className="text-xs font-bold text-[#7ab84f] mb-2 uppercase tracking-wide">
-                  Veterinary Medicine
-                </div>
-                <h4 className="text-xl font-bold text-slate-900 mb-3 group-hover:text-[#0065bd] transition-colors leading-snug">
-                  {blog.title || "Advances in Veterinary Surgery"}
-                </h4>
-                <p className="text-slate-500 text-sm line-clamp-2 mb-4 leading-relaxed">
-                  {blog.content}
-                </p>
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-500 text-xs">
-                    {(blog.authorName || 'A').charAt(0)}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+          {featuredFeeds.map((feed, i) => {
+            const isExpanded = expandedFeeds.has(feed.id);
+            const shouldTruncate = feed.content && feed.content.length > 100;
+            const displayContent = shouldTruncate && !isExpanded 
+              ? feed.content.substring(0, 100) + '...' 
+              : feed.content;
+            
+            return (
+              <div
+                key={feed.id}
+                className="bg-white border border-slate-200 rounded-2xl p-4 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer"
+              >
+                <div className="flex items-start gap-3 mb-3">
+                  <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-500 border border-slate-200 overflow-hidden flex-shrink-0">
+                    {feed.author?.profilePhoto ? (
+                      <img src={feed.author.profilePhoto} className="w-full h-full object-cover" alt="Author" />
+                    ) : (
+                      (feed.author?.firstName?.charAt(0) || feed.authorName?.charAt(0) || 'U')
+                    )}
                   </div>
-                  <div className="text-xs">
-                    <p className="font-bold text-slate-900">
-                      {blog.authorName || 'Anonymous'}
-                    </p>
-                    <p className="text-slate-400">
-                      {new Date(blog.createdAt || Date.now()).toLocaleDateString()}
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <h4 className="font-bold text-slate-900 text-sm">
+                        {feed.author ? `${feed.author.firstName} ${feed.author.lastName}` : (feed.authorName || 'Anonymous')}
+                      </h4>
+                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${
+                        (feed.author?.isVeterinarian || feed.authorRole === 'veterinarian') 
+                          ? 'bg-blue-100 text-blue-700' 
+                          : 'bg-slate-100 text-slate-600'
+                      }`}>
+                        {feed.author?.isVeterinarian ? 'Vet' : 'User'}
+                      </span>
+                    </div>
+                    <p className="text-slate-500 text-xs">
+                      {new Date(feed.createdAt || Date.now()).toLocaleDateString()}
                     </p>
                   </div>
                 </div>
+                
+                {feed.content && (
+                  <div className="mb-3">
+                    <p className="text-slate-800 leading-relaxed text-sm">
+                      {displayContent}
+                    </p>
+                    {shouldTruncate && (
+                      <button 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleExpandFeed(feed.id);
+                        }}
+                        className="text-blue-600 text-xs font-medium hover:underline mt-1"
+                      >
+                        {isExpanded ? 'Show less' : 'Show more'}
+                      </button>
+                    )}
+                  </div>
+                )}
+                
+                {(feed.imageUrl || feed.image) && (
+                  <div className="rounded-xl overflow-hidden mb-3 bg-slate-100">
+                    <img 
+                      src={feed.imageUrl || feed.image} 
+                      alt="Feed content" 
+                      className="w-full h-32 object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                  </div>
+                )}
+                
+                <div className="flex items-center justify-between text-slate-500 text-xs pt-2 border-t border-slate-100">
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-1">
+                      <Heart size={14} />
+                      <span>{feed.likesCount || 0}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <MessageCircle size={14} />
+                      <span>{feed.commentsCount || 0}</span>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedFeed(feed);
+                    }}
+                    className="text-blue-600 font-medium hover:underline"
+                  >
+                    View
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
-          {featuredBlogs.length === 0 &&
+            );
+          })}
+          {featuredFeeds.length === 0 &&
             [1, 2, 3].map((i) => (
               <div key={i} className="animate-pulse">
-                <div className="bg-slate-200 h-48 rounded-2xl mb-4"></div>
-                <div className="bg-slate-200 h-4 w-24 rounded mb-2"></div>
-                <div className="bg-slate-200 h-6 w-3/4 rounded mb-2"></div>
-                <div className="bg-slate-200 h-4 w-full rounded"></div>
+                <div className="bg-slate-200 h-32 rounded-2xl mb-4"></div>
               </div>
             ))}
         </div>
       </div>
 
-      {/* Book Appointment Section - Only for logged in users */}
-      {user && (
-        <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-16 py-12 md:py-16">
-          <h3 className="text-xl md:text-2xl font-bold text-slate-900 mb-6 md:mb-8">Book Appointment</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-            {[
-              {
-                id: 1,
-                name: "Dr. Shruti Kedia",
-                specialization: "Small Animal Surgery",
-                rating: 4.8,
-                reviews: 124,
-                availability: "Next Available",
-                image: "https://i.pravatar.cc/150?u=1"
-              },
-              {
-                id: 2,
-                name: "Dr. Mahammadk",
-                specialization: "Veterinary Medicine", 
-                rating: 4.9,
-                reviews: 89,
-                availability: "Next Available",
-                image: "https://i.pravatar.cc/150?u=2"
-              },
-              {
-                id: 3,
-                name: "Dr. Greenwood",
-                specialization: "Emergency Care",
-                rating: 4.7,
-                reviews: 156,
-                availability: "Next Available",
-                image: "https://i.pravatar.cc/150?u=3"
-              }
-            ].map((doctor) => (
-              <div key={doctor.id} className="bg-white border border-slate-200 rounded-2xl p-4 md:p-6 hover:shadow-lg transition-all">
-                <div className="flex flex-col md:flex-row items-start md:items-center gap-3 md:gap-4 mb-4">
-                  <img 
-                    src={doctor.image} 
-                    alt={doctor.name}
-                    className="w-12 h-12 md:w-16 md:h-16 rounded-full object-cover"
-                  />
-                  <div className="flex-1 w-full">
-                    <h4 className="font-bold text-slate-900 text-sm md:text-base">{doctor.name}</h4>
-                    <p className="text-xs md:text-sm text-slate-500">{doctor.specialization}</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <div className="flex items-center gap-1">
-                        {[...Array(5)].map((_, i) => (
-                          <span key={i} className={`text-xs ${i < Math.floor(doctor.rating) ? 'text-yellow-400' : 'text-slate-300'}`}>★</span>
-                        ))}
-                      </div>
-                      <span className="text-xs text-slate-500">({doctor.reviews})</span>
-                    </div>
-                  </div>
-                  <Heart className="w-5 h-5 text-slate-300 hover:text-red-500 cursor-pointer" />
-                </div>
-                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-2 md:gap-0 mt-4">
-                  <span className="text-xs md:text-sm text-green-600 font-medium">{doctor.availability}</span>
-                  <button className="bg-green-600 text-white px-4 py-2 rounded-lg text-xs md:text-sm font-medium hover:bg-green-700 transition-colors w-full md:w-auto">
-                    Book Now
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Announcements Section - Only for logged in users */}
-      {user && (
-        <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-16 py-12 md:py-16">
-          <h3 className="text-xl md:text-2xl font-bold text-slate-900 mb-6 md:mb-8">Announcements</h3>
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 md:p-8">
-            <div className="flex flex-col md:flex-row items-start gap-4 md:gap-6">
-              <div className="w-16 h-16 md:w-20 md:h-20 bg-blue-50 rounded-2xl flex items-center justify-center flex-shrink-0">
-                <div className="w-10 h-10 md:w-12 md:h-12 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold text-base md:text-lg">
-                  A
-                </div>
-              </div>
-              <div className="flex-1 w-full">
-                <h4 className="text-lg md:text-xl font-bold text-slate-900 mb-2 md:mb-3">Announcements</h4>
-                <p className="text-sm md:text-base text-slate-600 leading-relaxed mb-3 md:mb-4 line-clamp-3 md:line-clamp-none">
-                  The rise of RESTful APIs has been met by a rise in tools for creating, testing, and managing them. 
-                  Whether you're an API newbie or an expert, we've put together a comprehensive list of the best REST API tools 
-                  to help you build your next project. From design and development to testing and monitoring, 
-                  these tools will help you create robust, scalable APIs that meet your users' needs.
-                </p>
-                <div className="flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-4 text-xs md:text-sm text-slate-500">
-                  <span>Posted 2 hours ago</span>
-                  <span className="hidden md:inline">•</span>
-                  <span>By Admin</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      
+      
 
       {/* Quiz/Contests Section */}
-      {contests.length > 0 && (
+      {contests.length > 0 && user && (
         <div className="px-4 md:px-8 lg:px-16 py-24 bg-[#6EB04F30]">
             <h3 className="text-2xl md:text-3xl font-bold text-slate-900 max-w-7xl mx-auto mb-12">
                   Quizz
@@ -803,6 +896,271 @@ const getAuthHeaders = () => {
         </div>
       </div> */}
 
+      {/* Contact Us Modal */}
+      {showContact && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-8">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-3xl font-bold text-slate-900">Contact Us</h2>
+                <button 
+                  onClick={() => setShowContact(false)}
+                  className="p-2 hover:bg-slate-100 rounded-full transition-colors"
+                >
+                  <X size={24} className="text-slate-400" />
+                </button>
+              </div>
+              
+              <div className="space-y-6">
+                <div className="text-center mb-8">
+                  <img src={vetfulllogo} alt="VET FORUM INDIA Logo" className="mx-auto mb-4" />
+                  <p className="text-lg text-slate-600">We're here to help and answer any questions you might have.</p>
+                </div>
+                
+                <div className="grid md:grid-cols-2 gap-8">
+                  <div className="bg-blue-50 p-6 rounded-xl">
+                    <h3 className="text-xl font-bold text-blue-900 mb-4">General Inquiries</h3>
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                          <svg className="w-5 h-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"/>
+                            <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"/>
+                          </svg>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-blue-900">Email</p>
+                          <a href="mailto:elevate@vetforumindia.com" className="text-blue-700 hover:underline">
+                            elevate@vetforumindia.com
+                          </a>
+                        </div>
+                      </div>
+                      <p className="text-sm text-blue-700">For partnerships, collaborations, feedback, and general inquiries.</p>
+                    </div>
+                  </div>
+                  
+                  <div className="bg-green-50 p-6 rounded-xl">
+                    <h3 className="text-xl font-bold text-green-900 mb-4">Technical Support</h3>
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                          <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd"/>
+                          </svg>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-green-900">Email</p>
+                          <a href="mailto:support@vetforumindia.com" className="text-green-700 hover:underline">
+                            support@vetforumindia.com
+                          </a>
+                        </div>
+                      </div>
+                      <p className="text-sm text-green-700">For technical issues, account problems, and platform support.</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="bg-slate-50 p-6 rounded-xl">
+                  <h3 className="text-lg font-bold text-slate-900 mb-4">Office Hours</h3>
+                  <div className="grid md:grid-cols-2 gap-4 text-sm text-slate-600">
+                    <div>
+                      <p className="font-semibold">Monday - Friday</p>
+                      <p>9:00 AM - 6:00 PM (IST)</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold">Response Time</p>
+                      <p>Within 24-48 hours</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="text-center">
+                  <p className="text-slate-600">Follow us on social media for updates and community discussions</p>
+                  <div className="flex justify-center gap-4 mt-4">
+                    <a href="https://www.facebook.com/vetforumindia" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-700">
+                      <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                    </a>
+                    <a href="https://www.instagram.com/vetforumindia?igsh=aGpxZTRhaHF5Zms5" target="_blank" rel="noopener noreferrer" className="text-pink-600 hover:text-pink-700">
+                      <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C8.74 0 8.333.015 7.053.072 5.775.132 4.905.333 4.117.626c-.798.310-1.473.823-2.003 1.353-.53.53-1.042 1.205-1.352 2.003-.297.784-.500 1.657-.556 2.935C.017 8.333 0 8.74 0 12s.015 3.667.072 4.947c.056 1.277.259 2.148.556 2.932.31.802.822 1.469 1.353 2.002.53.53 1.205 1.039 2.002 1.353.784.296 1.655.499 2.932.556C8.333 23.988 8.74 24 12 24s3.667-.015 4.947-.072c1.277-.057 2.148-.26 2.932-.556.802-.309 1.469-.822 2.003-1.352.53-.53 1.039-1.205 1.353-2.002.297-.784.499-1.655.556-2.932.057-1.28.072-1.687.072-4.947s-.015-3.667-.072-4.947c-.057-1.277-.259-2.148-.556-2.933-.309-.802-.822-1.469-1.352-2.002-.53-.53-1.205-1.042-2.002-1.353-.784-.296-1.655-.499-2.932-.556C15.667.017 15.26 0 12 0zm0 2.16c3.203 0 3.585.009 4.849.070 1.171.054 1.805.244 2.227.408.562.217.96.477 1.382.896.419.42.679.819.896 1.381.164.422.355 1.056.41 2.223.061 1.265.07 1.645.07 4.849 0 3.203-.009 3.583-.07 4.849-.054 1.171-.244 1.805-.408 2.227-.217.562-.477.96-.896 1.382-.42.419-.819.679-1.381.896-.422.164-1.056.355-2.223.41-1.265.061-1.645.07-4.849.07-3.203 0-3.583-.009-4.849-.07-1.171-.054-1.805-.244-2.227-.408-.562-.217-.96-.477-1.382-.896-.419-.42-.679-.819-.896-1.381-.164-.422-.355-1.056-.41-2.223-.061-1.265-.07-1.645-.07-4.849 0-3.203.009-3.583.07-4.849.054-1.171.244-1.805.408-2.227.217-.562.477-.96.896-1.382.42-.419.819-.679 1.381-.896.422-.164 1.056-.355 2.223-.41 1.266-.061 1.646-.07 4.849-.07zm0 3.678c-3.405 0-6.162 2.76-6.162 6.162 0 3.405 2.76 6.162 6.162 6.162 3.405 0 6.162-2.76 6.162-6.162 0-3.405-2.76-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm4.915-10.87c-.796 0-1.44.645-1.44 1.44s.645 1.44 1.44 1.44c.795 0 1.44-.645 1.44-1.44s-.645-1.44-1.44-1.44z"/></svg>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Terms & Conditions Modal */}
+      {showTerms && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-8">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-3xl font-bold text-slate-900">Terms & Conditions</h2>
+                <button 
+                  onClick={() => setShowTerms(false)}
+                  className="p-2 hover:bg-slate-100 rounded-full transition-colors"
+                >
+                  <X size={24} className="text-slate-400" />
+                </button>
+              </div>
+              
+              <div className="prose max-w-none space-y-6 text-sm">
+                <p className="text-slate-500">Last updated: December 2024</p>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">1. Acceptance of Terms</h3>
+                  <p className="text-slate-600 leading-relaxed">By accessing and using Vet Forum India, you accept and agree to be bound by the terms and provision of this agreement.</p>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">2. User Accounts</h3>
+                  <p className="text-slate-600 leading-relaxed mb-2">When you create an account with us, you must provide information that is accurate, complete, and current at all times. You are responsible for:</p>
+                  <ul className="list-disc pl-6 text-slate-600 space-y-1">
+                    <li>Safeguarding your password and account information</li>
+                    <li>All activities that occur under your account</li>
+                    <li>Notifying us immediately of any unauthorized use</li>
+                  </ul>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">3. Professional Verification</h3>
+                  <p className="text-slate-600 leading-relaxed">Veterinary professionals must provide valid credentials for verification. Misrepresentation of professional status may result in account suspension or termination.</p>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">4. Content Guidelines</h3>
+                  <p className="text-slate-600 leading-relaxed mb-2">Users agree not to post content that is:</p>
+                  <ul className="list-disc pl-6 text-slate-600 space-y-1">
+                    <li>Illegal, harmful, or offensive</li>
+                    <li>Infringing on intellectual property rights</li>
+                    <li>Spam or promotional without permission</li>
+                    <li>Misleading medical advice without proper credentials</li>
+                  </ul>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">5. Intellectual Property</h3>
+                  <p className="text-slate-600 leading-relaxed">The platform and its original content remain the property of Vet Forum India. Users retain rights to their original content but grant us license to use, display, and distribute it on our platform.</p>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">6. Limitation of Liability</h3>
+                  <p className="text-slate-600 leading-relaxed">Vet Forum India shall not be liable for any indirect, incidental, special, consequential, or punitive damages resulting from your use of the platform.</p>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">7. Termination</h3>
+                  <p className="text-slate-600 leading-relaxed">We may terminate or suspend your account immediately, without prior notice, for conduct that we believe violates these Terms or is harmful to other users.</p>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">8. Changes to Terms</h3>
+                  <p className="text-slate-600 leading-relaxed">We reserve the right to modify these terms at any time. Users will be notified of significant changes via email or platform notification.</p>
+                </div>
+                
+                <div className="bg-slate-50 p-4 rounded-lg">
+                  <p className="text-slate-600">For questions about these Terms & Conditions, please contact us at <a href="mailto:elevate@vetforumindia.com" className="text-blue-600 hover:underline">elevate@vetforumindia.com</a></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Privacy Policy Modal */}
+      {showPrivacy && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-8">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-3xl font-bold text-slate-900">Privacy Policy</h2>
+                <button 
+                  onClick={() => setShowPrivacy(false)}
+                  className="p-2 hover:bg-slate-100 rounded-full transition-colors"
+                >
+                  <X size={24} className="text-slate-400" />
+                </button>
+              </div>
+              
+              <div className="prose max-w-none space-y-6 text-sm">
+                <p className="text-slate-500">Last updated: December 2024</p>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">1. Information We Collect</h3>
+                  <p className="text-slate-600 leading-relaxed mb-2">We collect information you provide directly to us, such as:</p>
+                  <ul className="list-disc pl-6 text-slate-600 space-y-1">
+                    <li>Account registration information (name, email, professional credentials)</li>
+                    <li>Profile information and content you post</li>
+                    <li>Communications with us and other users</li>
+                    <li>Usage data and analytics</li>
+                  </ul>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">2. How We Use Your Information</h3>
+                  <p className="text-slate-600 leading-relaxed mb-2">We use the information we collect to:</p>
+                  <ul className="list-disc pl-6 text-slate-600 space-y-1">
+                    <li>Provide, maintain, and improve our services</li>
+                    <li>Verify professional credentials</li>
+                    <li>Send you technical notices and support messages</li>
+                    <li>Facilitate communication between users</li>
+                    <li>Analyze usage patterns to improve user experience</li>
+                  </ul>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">3. Information Sharing</h3>
+                  <p className="text-slate-600 leading-relaxed mb-2">We do not sell, trade, or rent your personal information. We may share information in these limited circumstances:</p>
+                  <ul className="list-disc pl-6 text-slate-600 space-y-1">
+                    <li>With your consent</li>
+                    <li>To comply with legal obligations</li>
+                    <li>To protect our rights and safety</li>
+                    <li>With service providers who assist our operations</li>
+                  </ul>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">4. Data Security</h3>
+                  <p className="text-slate-600 leading-relaxed">We implement appropriate security measures to protect your personal information against unauthorized access, alteration, disclosure, or destruction.</p>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">5. Your Rights</h3>
+                  <p className="text-slate-600 leading-relaxed mb-2">You have the right to:</p>
+                  <ul className="list-disc pl-6 text-slate-600 space-y-1">
+                    <li>Access and update your personal information</li>
+                    <li>Delete your account and associated data</li>
+                    <li>Opt-out of non-essential communications</li>
+                    <li>Request a copy of your data</li>
+                  </ul>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">6. Cookies and Tracking</h3>
+                  <p className="text-slate-600 leading-relaxed">We use cookies and similar technologies to enhance your experience, analyze usage, and provide personalized content. You can control cookie settings through your browser.</p>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">7. Third-Party Services</h3>
+                  <p className="text-slate-600 leading-relaxed">Our platform may contain links to third-party websites or services. We are not responsible for their privacy practices and encourage you to review their policies.</p>
+                </div>
+                
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-3">8. Changes to Privacy Policy</h3>
+                  <p className="text-slate-600 leading-relaxed">We may update this Privacy Policy from time to time. We will notify you of any changes by posting the new policy on this page and updating the "Last updated" date.</p>
+                </div>
+                
+                <div className="bg-slate-50 p-4 rounded-lg">
+                  <p className="text-slate-600">For questions about this Privacy Policy, please contact us at <a href="mailto:elevate@vetforumindia.com" className="text-blue-600 hover:underline">elevate@vetforumindia.com</a></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* About Us Modal */}
       {showAbout && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
@@ -820,35 +1178,33 @@ const getAuthHeaders = () => {
               
               <div className="space-y-6">
                 <div className="flex items-center gap-4 mb-8">
-                  <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-green-600 rounded-2xl flex items-center justify-center">
-                    <img src={vetLogo} alt="VET FORUM INDIA Logo" className="w-10 h-10" />
+                  <img src={vetfulllogo} alt="VET FORUM INDIA Logo"  />
+                  {/* <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-green-600 rounded-2xl flex items-center justify-center">
                   </div>
                   <div>
                     <h3 className="text-2xl font-bold text-slate-900">VET FORUM INDIA</h3>
                     <p className="text-green-600 font-semibold">Connecting Veterinary Professionals</p>
-                  </div>
+                  </div> */}
                 </div>
                 
                 <div className="prose max-w-none">
                   <p className="text-lg text-slate-600 leading-relaxed mb-6">
-                    Vet Forum India is the country's premier digital platform dedicated to connecting veterinary professionals, 
-                    students, and pet owners. We bridge the gap between knowledge sharing, professional networking, and quality pet care.
+                    Vet Forum India is the first ever dedicated social platform exclusively for veterinarians across the country. Vet Forum India is not just a platform it is a movement to strengthen the veterinary ecosystem, promote continuous learning and grow together as a unified professional community.
+Join us in shaping the future of veterinary science in India together, we learn, connect, innovate and lead.
                   </p>
                   
                   <div className="grid md:grid-cols-2 gap-8 my-8">
                     <div className="bg-blue-50 p-6 rounded-xl">
                       <h4 className="text-xl font-bold text-blue-900 mb-3">Our Mission</h4>
                       <p className="text-blue-700">
-                        To empower veterinary professionals with cutting-edge knowledge, foster meaningful connections, 
-                        and elevate the standard of animal healthcare across India.
+                        Is to unite veterinary professionals on a single digital platform where they can collaborate, share knowledge, exchange clinical experiences and support each other’s professional growth.
                       </p>
                     </div>
                     
                     <div className="bg-green-50 p-6 rounded-xl">
                       <h4 className="text-xl font-bold text-green-900 mb-3">Our Vision</h4>
                       <p className="text-green-700">
-                        To be India's most trusted veterinary community platform, driving innovation and excellence 
-                        in animal healthcare through collaboration and continuous learning.
+                        We aim to create a thriving community that empowers veterinarians to excel in their careers through meaningful discussions, mentorship, case based learning, innovation and peer-to-peer networking.
                       </p>
                     </div>
                   </div>
@@ -881,9 +1237,7 @@ const getAuthHeaders = () => {
                   </div>
                   
                   <p className="text-slate-600 leading-relaxed">
-                    Join thousands of veterinary professionals who trust Vet Forum India for their professional development, 
-                    networking needs, and staying updated with the latest in veterinary medicine. Together, we're building 
-                    a stronger, more connected veterinary community across India.
+                    Join thousands of veterinary professionals who trust Vet Forum India for their professional development, networking needs and staying updated with the latest in the veterinary profession. Together we're building a stronger, more connected veterinary community across India.
                   </p>
                 </div>
               </div>
@@ -987,6 +1341,143 @@ const getAuthHeaders = () => {
                       <div className="flex-1">
                         <h4 className="font-bold text-slate-900 text-sm mb-1 line-clamp-2">{blog.title}</h4>
                         <p className="text-xs text-slate-500">{(blog.authorName || 'Anonymous')}</p>
+                        {!user && <p className="text-xs text-blue-600 mt-1">Login to read</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Feed Detail Modal */}
+      {selectedFeed && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-8">
+              <div className="flex justify-between items-start mb-6">
+                <div className="flex items-center gap-4 flex-1">
+                  <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-500 border border-slate-200 overflow-hidden">
+                    {selectedFeed.author?.profilePhoto ? (
+                      <img src={selectedFeed.author.profilePhoto} className="w-full h-full object-cover" alt="Author" />
+                    ) : (
+                      (selectedFeed.author?.firstName?.charAt(0) || selectedFeed.authorName?.charAt(0) || 'U')
+                    )}
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900">
+                      {selectedFeed.author ? `${selectedFeed.author.firstName} ${selectedFeed.author.lastName}` : (selectedFeed.authorName || 'Anonymous')}
+                    </h3>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${
+                        (selectedFeed.author?.isVeterinarian || selectedFeed.authorRole === 'veterinarian') 
+                          ? 'bg-blue-100 text-blue-700' 
+                          : 'bg-slate-100 text-slate-600'
+                      }`}>
+                        {selectedFeed.author?.isVeterinarian ? 'Veterinarian' : (selectedFeed.authorRole || 'User')}
+                      </span>
+                      <span className="text-slate-400 text-xs">
+                        {new Date(selectedFeed.createdAt || Date.now()).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setSelectedFeed(null)}
+                  className="p-2 hover:bg-slate-100 rounded-full transition-colors ml-4"
+                >
+                  <X size={24} className="text-slate-400" />
+                </button>
+              </div>
+              
+              <div className="space-y-6">
+                {!user ? (
+                  <>
+                    <div className="relative">
+                      <p className="text-slate-800 leading-relaxed whitespace-pre-wrap">
+                        {selectedFeed.content ? selectedFeed.content.substring(0, 200) + '...' : 'This is an interesting post from our veterinary community...'}
+                      </p>
+                      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/50 to-white pointer-events-none"></div>
+                    </div>
+                    <div className="mt-6 p-6 bg-blue-50 border border-blue-200 rounded-xl text-center">
+                      <h3 className="text-lg font-bold text-blue-900 mb-2">Join the Conversation</h3>
+                      <p className="text-blue-700 mb-4">Sign in to read the full post and engage with the community</p>
+                      <div className="flex gap-3 justify-center">
+                        <Link 
+                          to="/login"
+                          className="px-6 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                        >
+                          Sign In
+                        </Link>
+                        <Link 
+                          to="/register"
+                          className="px-6 py-2 bg-white text-blue-600 border border-blue-600 rounded-lg font-medium hover:bg-blue-50 transition-colors"
+                        >
+                          Sign Up
+                        </Link>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {selectedFeed.content && (
+                      <p className="text-slate-800 leading-relaxed whitespace-pre-wrap">
+                        {selectedFeed.content}
+                      </p>
+                    )}
+                    
+                    {(selectedFeed.imageUrl || selectedFeed.image) && (
+                      <div className="rounded-xl overflow-hidden bg-slate-100">
+                        <img 
+                          src={selectedFeed.imageUrl || selectedFeed.image} 
+                          alt="Feed content" 
+                          className="w-full h-auto object-cover max-h-[400px]"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      </div>
+                    )}
+                    
+                    <div className="flex items-center gap-6 text-slate-500 pt-4 border-t border-slate-200">
+                      <div className="flex items-center gap-2">
+                        <Heart size={20} />
+                        <span>{selectedFeed.likesCount || 0} likes</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <MessageCircle size={20} />
+                        <span>{selectedFeed.commentsCount || 0} comments</span>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+              
+              <div className="mt-8 pt-6 border-t border-slate-200">
+                <h3 className="text-xl font-bold text-slate-900 mb-4">Recent Feeds</h3>
+                <div className="space-y-3">
+                  {featuredFeeds.filter(feed => feed.id !== selectedFeed.id).slice(0, 2).map((feed) => (
+                    <div 
+                      key={feed.id}
+                      onClick={() => user ? setSelectedFeed(feed) : null}
+                      className={`flex gap-4 p-4 bg-slate-50 rounded-xl transition-colors ${
+                        user ? 'hover:bg-slate-100 cursor-pointer' : 'opacity-60 cursor-not-allowed'
+                      }`}
+                    >
+                      <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500 border border-slate-200 overflow-hidden flex-shrink-0">
+                        {feed.author?.profilePhoto ? (
+                          <img src={feed.author.profilePhoto} className="w-full h-full object-cover" alt="Author" />
+                        ) : (
+                          (feed.author?.firstName?.charAt(0) || feed.authorName?.charAt(0) || 'U')
+                        )}
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="font-bold text-slate-900 text-sm mb-1">
+                          {feed.author ? `${feed.author.firstName} ${feed.author.lastName}` : (feed.authorName || 'Anonymous')}
+                        </h4>
+                        <p className="text-xs text-slate-600 line-clamp-2">{feed.content || 'Shared a post'}</p>
                         {!user && <p className="text-xs text-blue-600 mt-1">Login to read</p>}
                       </div>
                     </div>
@@ -1154,7 +1645,9 @@ const getAuthHeaders = () => {
                 </div>
               </div>
               <p className="text-sm text-slate-600 leading-relaxed mb-6">
-                India's leading veterinary community connecting professionals and pet owners through innovation and care.
+                
+Vet Forum India is the first ever dedicated social platform exclusively for veterinarians across the country. Vet Forum India is not just a platform it is a movement to strengthen the veterinary ecosystem, promote continuous learning and grow together as a unified professional community.
+<br /> Join us in shaping the future of veterinary science in India together, we learn, connect, innovate and lead.
               </p>
               {/* Social Media Icons */}
               <div className="flex gap-3">
@@ -1190,11 +1683,11 @@ const getAuthHeaders = () => {
                 For Vets
               </h4>
               <ul className="space-y-3">
-                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Online Consultations</Link></li>
-                <li><Link to="/blogs" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Publish Articles</Link></li>
-                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Professional Profile</Link></li>
-                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Interact with Peers</Link></li>
-                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Job Opportunities</Link></li>
+                <li><Link to="/contests" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Evolve</Link></li>
+                <li><Link to="/consultation" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Experts Consultations</Link></li>
+                <li><Link to="/blogs" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Elevate</Link></li>
+                <li><Link to="/jobs" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Job Opportunities</Link></li>
+                <li><Link to="/feed" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Interact with Peers</Link></li>
               </ul>
             </div>
 
@@ -1220,12 +1713,15 @@ const getAuthHeaders = () => {
                 Company
               </h4>
               <ul className="space-y-3">
-                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">About Us</Link></li>
-                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Contact Us</Link></li>
-                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Privacy Policy</Link></li>
-                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Terms & Conditions</Link></li>
-                <li><Link to="/" className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Blog</Link></li>
+                <li><button onClick={() => setShowAbout(true)} className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">About Us</button></li>
+                <li><button onClick={() => setShowContact(true)} className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Contact Us</button></li>
+                <li><button onClick={() => setShowPrivacy(true)} className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Privacy Policy</button></li>
+                <li><button onClick={() => setShowTerms(true)} className="text-sm text-slate-600 hover:text-blue-600 transition-colors font-medium">Terms & Conditions</button></li>
               </ul>
+              <div className="mt-4 space-y-2 text-xs text-slate-500">
+                <p>To connect: <a href="mailto:elevate@vetforumindia.com" className="text-blue-600 hover:underline">elevate@vetforumindia.com</a></p>
+                <p>Technical issue: <a href="mailto:support@vetforumindia.com" className="text-blue-600 hover:underline">support@vetforumindia.com</a></p>
+              </div>
             </div>
           </div>
 
@@ -1233,7 +1729,7 @@ const getAuthHeaders = () => {
           <div className="border-t border-slate-200 pt-8">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
               <p className="text-xs text-slate-500">
-                © 2024 Vet Forum India. All rights reserved. Empowering veterinary professionals & pet owners across India.
+                @2026 Vet Forum India. All Rights Reserved. Empowering & Connecting Veterinary Professionals Across India.
               </p>
               <div className="flex gap-6 text-xs text-slate-500">
                 <Link to="/" className="hover:text-blue-600 transition-colors font-medium">Privacy</Link>

@@ -107,7 +107,7 @@ export const AIChatWidget: React.FC = () => {
                 <Send size={18} />
               </button>
             </div>
-            <p className="text-xs text-center text-slate-400 mt-2">AI can make mistakes. Consult a real vet.</p>
+            <p className="text-xs text-center text-slate-400 mt-2">AI can make mistakes too. Consult an Expert.</p>
           </div>
         </div>
       )}
