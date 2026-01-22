@@ -106,23 +106,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const register = async (userData: any): Promise<{ success: boolean; error?: string }> => {
     setIsLoading(true);
     try {
-      // Convert file to base64 if present
-      let processedData = { ...userData };
-      if (userData.document && userData.document instanceof File) {
-        const base64 = await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.readAsDataURL(userData.document);
-        });
-        processedData.document = base64;
-      }
+      const formData = new FormData();
+      
+      // Add all user data to FormData
+      Object.keys(userData).forEach(key => {
+        if (userData[key] !== undefined && userData[key] !== null) {
+          if (key === 'document' && userData[key] instanceof File) {
+            formData.append(key, userData[key]);
+          } else {
+            formData.append(key, userData[key].toString());
+          }
+        }
+      });
 
       const response = await fetch('https://vetforumindia.com/api/vetforumindia/v1/authentication/register', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(processedData),
+        body: formData,
       });
 
       const responseData = await response.json();
@@ -176,13 +175,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!token) return { success: false, error: 'No authentication token' };
 
     try {
+      const formData = new FormData();
+      
+      // Add all updated data to FormData
+      Object.keys(updatedData).forEach(key => {
+        if (updatedData[key] !== undefined && updatedData[key] !== null) {
+          if (updatedData[key] instanceof File) {
+            formData.append(key, updatedData[key]);
+          } else {
+            formData.append(key, updatedData[key].toString());
+          }
+        }
+      });
+
       const response = await fetch('https://vetforumindia.com/api/vetforumindia/v1/authentication/profile', {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
         },
-        body: JSON.stringify(updatedData),
+        body: formData,
       });
 
       const responseData = await response.json();

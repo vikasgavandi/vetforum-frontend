@@ -2,13 +2,17 @@
 import React, { useState, useEffect } from 'react';
 import { MOCK_CONTESTS } from '../services/mockDatabase';
 import { Contest, QuizQuestion, QuizOption } from '../types';
-import { Calendar, Clock, Trophy, Users, Award, Plus, CheckCircle, ArrowRight, Edit, X, Loader2, Trash2 } from 'lucide-react';
+import { Calendar, Clock, Trophy, Users, Award, Plus, CheckCircle, ArrowRight, Edit, X, Loader2, Trash2, CreditCard, Play } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { UserRole } from '../types';
 
 const ADMIN_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/admin/quiz-cards";
 const USER_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/available";
 const QUESTIONS_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/questions";
+const REGISTER_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/register";
+const PAYMENT_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/payment";
+const JOIN_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/join";
+const START_QUIZ_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/start";
 
 // Fallback to mock data for contests since API endpoint may not be fully implemented 
 const USE_MOCK_DATA = false;
@@ -20,6 +24,10 @@ export const Contests: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [userRegistrations, setUserRegistrations] = useState<{[key: string]: 'registered' | 'paid' | 'joined'}>({});
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [showQuiz, setShowQuiz] = useState(false);
+  const [currentQuiz, setCurrentQuiz] = useState<Contest | null>(null);
   
   // Editor State
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -348,6 +356,182 @@ export const Contests: React.FC = () => {
       alert("Failed to save contest. Please try again.");
     } finally {
       setIsCreating(false);
+    }
+  };
+
+  const handleRegisterForContest = async (contestId: string, price: number) => {
+    if (!user) {
+      alert('Please login to register for contests');
+      return;
+    }
+
+    setIsProcessing(true);
+    try {
+      if (price > 0) {
+        // Handle payment with Razorpay
+        const paymentResponse = await fetch(PAYMENT_API_URL, {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ contestId, amount: price })
+        });
+
+        if (paymentResponse.ok) {
+          const paymentData = await paymentResponse.json();
+          
+          // Initialize Razorpay
+          const options = {
+            key: paymentData.razorpayKeyId,
+            amount: paymentData.amount,
+            currency: 'INR',
+            name: 'Vet Forum India',
+            description: 'Contest Registration',
+            order_id: paymentData.orderId,
+            handler: async (response: any) => {
+              // Verify payment and register user
+              const verifyResponse = await fetch(`${PAYMENT_API_URL}/verify`, {
+                method: 'POST',
+                headers: getAuthHeaders(),
+                body: JSON.stringify({
+                  contestId,
+                  paymentId: response.razorpay_payment_id,
+                  orderId: response.razorpay_order_id,
+                  signature: response.razorpay_signature
+                })
+              });
+
+              if (verifyResponse.ok) {
+                setUserRegistrations(prev => ({ ...prev, [contestId]: 'paid' }));
+                alert('Payment successful! You are now registered for the contest.');
+              } else {
+                alert('Payment verification failed. Please contact support.');
+              }
+            },
+            prefill: {
+              name: `${user.firstName} ${user.lastName}`,
+              email: user.email
+            }
+          };
+
+          const razorpay = new (window as any).Razorpay(options);
+          razorpay.open();
+        } else {
+          alert('Failed to initiate payment. Please try again.');
+        }
+      } else {
+        // Free registration
+        const response = await fetch(REGISTER_API_URL, {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ contestId })
+        });
+
+        if (response.ok) {
+          setUserRegistrations(prev => ({ ...prev, [contestId]: 'registered' }));
+          alert('Successfully registered for the contest!');
+        } else {
+          alert('Registration failed. Please try again.');
+        }
+      }
+    } catch (err) {
+      console.error('Registration error:', err);
+      alert('Registration failed. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleJoinContest = async (contestId: string) => {
+    if (!user) {
+      alert('Please login to join contests');
+      return;
+    }
+
+    setIsProcessing(true);
+    try {
+      const response = await fetch(JOIN_API_URL, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ contestId })
+      });
+
+      if (response.ok) {
+        setUserRegistrations(prev => ({ ...prev, [contestId]: 'joined' }));
+        alert('Successfully joined the contest! You can now start the quiz.');
+      } else {
+        alert('Failed to join contest. Please try again.');
+      }
+    } catch (err) {
+      console.error('Join error:', err);
+      alert('Failed to join contest. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleStartQuiz = async (contest: Contest) => {
+    if (!user) {
+      alert('Please login to start the quiz');
+      return;
+    }
+
+    setIsProcessing(true);
+    try {
+      const response = await fetch(START_QUIZ_API_URL, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ contestId: contest.id })
+      });
+
+      if (response.ok) {
+        const quizData = await response.json();
+        setCurrentQuiz({ ...contest, questions: quizData.questions });
+        setShowQuiz(true);
+      } else {
+        alert('Failed to start quiz. Please try again.');
+      }
+    } catch (err) {
+      console.error('Start quiz error:', err);
+      alert('Failed to start quiz. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const getButtonText = (contest: Contest) => {
+    const registration = userRegistrations[contest.id];
+    
+    if (contest.status === 'completed') return 'Closed';
+    if (contest.status === 'live') {
+      if (registration === 'joined') return 'Start Quiz';
+      if (registration === 'paid' || registration === 'registered') return 'Join Live';
+      return contest.price > 0 ? 'Pay & Register' : 'Register';
+    }
+    if (contest.status === 'upcoming') {
+      if (registration === 'paid' || registration === 'registered') return 'Registered';
+      return contest.price > 0 ? 'Pay & Register' : 'Register';
+    }
+    return 'Register';
+  };
+
+  const handleButtonClick = (contest: Contest) => {
+    const registration = userRegistrations[contest.id];
+    
+    if (contest.status === 'completed') return;
+    
+    if (contest.status === 'live') {
+      if (registration === 'joined') {
+        handleStartQuiz(contest);
+      } else if (registration === 'paid' || registration === 'registered') {
+        handleJoinContest(contest.id);
+      } else {
+        handleRegisterForContest(contest.id, contest.price);
+      }
+    } else if (contest.status === 'upcoming') {
+      if (registration === 'paid' || registration === 'registered') {
+        return; // Already registered
+      } else {
+        handleRegisterForContest(contest.id, contest.price);
+      }
     }
   };
 
@@ -733,11 +917,25 @@ export const Contests: React.FC = () => {
 
                     <div className="bg-white rounded-xl p-4 flex justify-between items-center mt-auto border border-slate-100">
                         <span className="text-xl font-bold text-slate-700">₹{contest.price}</span>
-                        <button className={`px-6 py-2 rounded-lg font-semibold text-sm transition-colors
-                            ${contest.status === 'completed' 
-                                ? 'bg-slate-200 text-slate-500 cursor-not-allowed' 
-                                : 'bg-green-600 text-white hover:bg-green-700 shadow-md'}`}>
-                            {contest.status === 'completed' ? 'Closed' : contest.status === 'live' ? 'Join Live' : 'Register'}
+                        <button 
+                            onClick={() => handleButtonClick(contest)}
+                            disabled={isProcessing || (contest.status === 'completed') || (contest.status === 'upcoming' && userRegistrations[contest.id] === 'registered')}
+                            className={`px-6 py-2 rounded-lg font-semibold text-sm transition-colors flex items-center gap-2
+                                ${contest.status === 'completed' || (contest.status === 'upcoming' && userRegistrations[contest.id] === 'registered')
+                                    ? 'bg-slate-200 text-slate-500 cursor-not-allowed' 
+                                    : userRegistrations[contest.id] === 'joined' && contest.status === 'live'
+                                    ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md'
+                                    : 'bg-green-600 text-white hover:bg-green-700 shadow-md'}`}
+                        >
+                            {isProcessing ? (
+                                <Loader2 size={16} className="animate-spin" />
+                            ) : (
+                                <>
+                                    {userRegistrations[contest.id] === 'joined' && contest.status === 'live' && <Play size={16} />}
+                                    {contest.price > 0 && !userRegistrations[contest.id] && <CreditCard size={16} />}
+                                    {getButtonText(contest)}
+                                </>
+                            )}
                         </button>
                     </div>
                 </div>
@@ -745,6 +943,63 @@ export const Contests: React.FC = () => {
           )}
           </div>
         </>
+      )}
+
+      {/* Quiz Modal */}
+      {showQuiz && currentQuiz && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-8">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-slate-900">{currentQuiz.title}</h2>
+                <button 
+                  onClick={() => {
+                    setShowQuiz(false);
+                    setCurrentQuiz(null);
+                  }}
+                  className="p-2 hover:bg-slate-100 rounded-full transition-colors"
+                >
+                  <X size={24} className="text-slate-400" />
+                </button>
+              </div>
+              
+              <div className="bg-blue-50 p-4 rounded-xl mb-6">
+                <h3 className="font-bold text-blue-900 mb-2">Quiz Instructions</h3>
+                <ul className="text-blue-800 text-sm space-y-1">
+                  <li>• Answer all questions within the time limit</li>
+                  <li>• Each question has only one correct answer</li>
+                  <li>• You cannot go back to previous questions</li>
+                  <li>• Your progress will be saved automatically</li>
+                </ul>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
+                <div className="bg-slate-50 p-3 rounded-lg">
+                  <span className="font-semibold text-slate-700">Duration:</span>
+                  <span className="ml-2 text-slate-600">{currentQuiz.duration}</span>
+                </div>
+                <div className="bg-slate-50 p-3 rounded-lg">
+                  <span className="font-semibold text-slate-700">Questions:</span>
+                  <span className="ml-2 text-slate-600">{currentQuiz.questions?.length || 0}</span>
+                </div>
+              </div>
+              
+              <div className="flex justify-center">
+                <button 
+                  onClick={() => {
+                    alert('Quiz started! This would navigate to the quiz interface.');
+                    setShowQuiz(false);
+                    setCurrentQuiz(null);
+                  }}
+                  className="bg-green-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-green-700 transition-colors flex items-center gap-2 shadow-lg"
+                >
+                  <Play size={20} />
+                  Start Quiz Now
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
