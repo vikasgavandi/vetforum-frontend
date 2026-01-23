@@ -12,7 +12,9 @@ const QUESTIONS_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/q
 const REGISTER_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/register";
 const PAYMENT_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/payment";
 const JOIN_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/join";
-const START_QUIZ_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/start";
+const QUIZ_DETAIL_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz";
+const QUIZ_NEXT_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/next";
+const QUIZ_SUBMIT_API_URL = "https://vetforumindia.com/api/vetforumindia/v1/quiz/submit";
 
 // Fallback to mock data for contests since API endpoint may not be fully implemented 
 const USE_MOCK_DATA = false;
@@ -28,6 +30,15 @@ export const Contests: React.FC = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [showQuiz, setShowQuiz] = useState(false);
   const [currentQuiz, setCurrentQuiz] = useState<Contest | null>(null);
+  const [showContestDetails, setShowContestDetails] = useState(false);
+  const [selectedContest, setSelectedContest] = useState<any>(null);
+  const [quizState, setQuizState] = useState<{
+    currentQuestion: any;
+    progress: any;
+    selectedAnswer: string;
+    showResult: boolean;
+    lastResult: any;
+  }>({ currentQuestion: null, progress: null, selectedAnswer: '', showResult: false, lastResult: null });
   
   // Editor State
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -101,28 +112,40 @@ export const Contests: React.FC = () => {
   // Form State
   const [formData, setFormData] = useState<Partial<Contest>>({
       title: '',
+      description: '',
       category: 'Surgery',
+      difficulty: 'Medium',
       duration: '30 min',
       price: 0,
       credits: '1 CEU Credits',
-      status: 'upcoming',
+      passingScore: 50,
+      startDate: '',
+      endDate: '',
+      instructions: '',
+      status: 'live', // Auto-set to live for new contests
       questions: []
   });
 
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
 
-  const filteredContests = contests.filter(c => c.status === activeTab);
+  const filteredContests = isAdmin ? contests.filter(c => c.status === activeTab) : contests.filter(c => c.status === 'live');
 
   const handleOpenCreate = () => {
       setEditingId(null);
       setFormData({
         title: '',
+        description: '',
         category: 'Surgery',
+        difficulty: 'Medium',
         duration: '30 min',
         price: 0,
         credits: '1 CEU Credits',
-        status: 'upcoming',
+        passingScore: 50,
+        startDate: '',
+        endDate: '',
+        instructions: '',
+        status: 'live', // Auto-set to live for new contests
         questions: []
       });
       setQuestions([]);
@@ -169,7 +192,7 @@ export const Contests: React.FC = () => {
       });
       setQuestions(contest.questions || []);
       setCurrentQuestionIndex(0);
-      setCreateStep(1);
+      setCreateStep(1); // Only show status update for editing
       setIsEditorOpen(true);
   };
 
@@ -283,19 +306,23 @@ export const Contests: React.FC = () => {
     }
 
     setIsCreating(true);
-    const contestData = {
+    const contestData = editingId ? {
+      // For editing, only send status update
+      status: formData.status
+    } : {
+      // For creating, send all data including questions with status as 'live'
       title: formData.title,
-      description: `Test your knowledge of ${formData.category}`,
+      description: formData.description,
       category: formData.category,
-      difficulty: 'Medium',
+      difficulty: formData.difficulty,
       duration: parseInt(formData.duration?.replace(' min', '') || '30'),
       numberOfQuestions: questions.length,
       price: parseFloat(formData.price?.toString() || '0'),
-      passingScore: 50,
-      status: formData.status,
-      startDate: '2023-12-01T00:00:00Z',
-      endDate: '2023-12-31T23:59:59Z',
-      instructions: 'Answer all questions within the time limit',
+      passingScore: formData.passingScore || 50,
+      status: 'live', // Always set to live when creating
+      startDate: formData.startDate,
+      endDate: formData.endDate,
+      instructions: formData.instructions,
       questions: questions
     };
 
@@ -359,84 +386,167 @@ export const Contests: React.FC = () => {
     }
   };
 
-  const handleRegisterForContest = async (contestId: string, price: number) => {
+  const handleShowContestDetails = async (contestId: string) => {
+    setIsProcessing(true);
+    try {
+      const response = await fetch(`${QUIZ_DETAIL_API_URL}/${contestId}`, {
+        headers: getAuthHeaders()
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setSelectedContest(data.data);
+        setShowContestDetails(true);
+      } else {
+        alert('Failed to load contest details');
+      }
+    } catch (err) {
+      console.error('Contest details error:', err);
+      alert('Failed to load contest details');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handlePayment = async (contestId: string, price: number) => {
     if (!user) {
-      alert('Please login to register for contests');
+      alert('Please login to register');
       return;
     }
 
-    setIsProcessing(true);
+    if (price === 0) {
+      setUserRegistrations(prev => ({ ...prev, [contestId]: 'paid' }));
+      alert('Successfully registered for free contest!');
+      return;
+    }
+
     try {
-      if (price > 0) {
-        // Handle payment with Razorpay
-        const paymentResponse = await fetch(PAYMENT_API_URL, {
-          method: 'POST',
-          headers: getAuthHeaders(),
-          body: JSON.stringify({ contestId, amount: price })
-        });
+      const paymentResponse = await fetch(PAYMENT_API_URL, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ contestId, amount: price })
+      });
 
-        if (paymentResponse.ok) {
-          const paymentData = await paymentResponse.json();
-          
-          // Initialize Razorpay
-          const options = {
-            key: paymentData.razorpayKeyId,
-            amount: paymentData.amount,
-            currency: 'INR',
-            name: 'Vet Forum India',
-            description: 'Contest Registration',
-            order_id: paymentData.orderId,
-            handler: async (response: any) => {
-              // Verify payment and register user
-              const verifyResponse = await fetch(`${PAYMENT_API_URL}/verify`, {
-                method: 'POST',
-                headers: getAuthHeaders(),
-                body: JSON.stringify({
-                  contestId,
-                  paymentId: response.razorpay_payment_id,
-                  orderId: response.razorpay_order_id,
-                  signature: response.razorpay_signature
-                })
-              });
+      if (paymentResponse.ok) {
+        const paymentData = await paymentResponse.json();
+        
+        const options = {
+          key: paymentData.razorpayKeyId,
+          amount: paymentData.amount,
+          currency: 'INR',
+          name: 'Vet Forum India',
+          description: 'Contest Registration',
+          order_id: paymentData.orderId,
+          handler: async (response: any) => {
+            const verifyResponse = await fetch(`${PAYMENT_API_URL}/verify`, {
+              method: 'POST',
+              headers: getAuthHeaders(),
+              body: JSON.stringify({
+                contestId,
+                paymentId: response.razorpay_payment_id,
+                orderId: response.razorpay_order_id,
+                signature: response.razorpay_signature
+              })
+            });
 
-              if (verifyResponse.ok) {
-                setUserRegistrations(prev => ({ ...prev, [contestId]: 'paid' }));
-                alert('Payment successful! You are now registered for the contest.');
-              } else {
-                alert('Payment verification failed. Please contact support.');
-              }
-            },
-            prefill: {
-              name: `${user.firstName} ${user.lastName}`,
-              email: user.email
+            if (verifyResponse.ok) {
+              setUserRegistrations(prev => ({ ...prev, [contestId]: 'paid' }));
+              alert('Payment successful! You can now start the quiz.');
+            } else {
+              alert('Payment verification failed.');
             }
-          };
+          },
+          prefill: {
+            name: `${user.firstName} ${user.lastName}`,
+            email: user.email
+          }
+        };
 
-          const razorpay = new (window as any).Razorpay(options);
-          razorpay.open();
-        } else {
-          alert('Failed to initiate payment. Please try again.');
-        }
-      } else {
-        // Free registration
-        const response = await fetch(REGISTER_API_URL, {
-          method: 'POST',
-          headers: getAuthHeaders(),
-          body: JSON.stringify({ contestId })
-        });
-
-        if (response.ok) {
-          setUserRegistrations(prev => ({ ...prev, [contestId]: 'registered' }));
-          alert('Successfully registered for the contest!');
-        } else {
-          alert('Registration failed. Please try again.');
-        }
+        const razorpay = new (window as any).Razorpay(options);
+        razorpay.open();
       }
     } catch (err) {
-      console.error('Registration error:', err);
-      alert('Registration failed. Please try again.');
-    } finally {
-      setIsProcessing(false);
+      console.error('Payment error:', err);
+      alert('Payment failed');
+    }
+  };
+
+  const handleStartQuiz = async () => {
+    try {
+      const response = await fetch(QUIZ_NEXT_API_URL, {
+        headers: getAuthHeaders()
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setQuizState({
+          currentQuestion: data.question,
+          progress: data.progress,
+          selectedAnswer: '',
+          showResult: false,
+          lastResult: null
+        });
+        setShowQuiz(true);
+        setShowContestDetails(false);
+      }
+    } catch (err) {
+      console.error('Start quiz error:', err);
+      alert('Failed to start quiz');
+    }
+  };
+
+  const handleSubmitAnswer = async () => {
+    if (!quizState.selectedAnswer) {
+      alert('Please select an answer');
+      return;
+    }
+
+    try {
+      const response = await fetch(QUIZ_SUBMIT_API_URL, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ answer: quizState.selectedAnswer })
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        setQuizState(prev => ({
+          ...prev,
+          showResult: true,
+          lastResult: result
+        }));
+      }
+    } catch (err) {
+      console.error('Submit answer error:', err);
+      alert('Failed to submit answer');
+    }
+  };
+
+  const handleNextQuestion = async () => {
+    if (quizState.lastResult?.progress?.isCompleted) {
+      alert('Quiz completed!');
+      setShowQuiz(false);
+      return;
+    }
+
+    try {
+      const response = await fetch(QUIZ_NEXT_API_URL, {
+        headers: getAuthHeaders()
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setQuizState({
+          currentQuestion: data.question,
+          progress: data.progress,
+          selectedAnswer: '',
+          showResult: false,
+          lastResult: null
+        });
+      }
+    } catch (err) {
+      console.error('Next question error:', err);
+      alert('Failed to load next question');
     }
   };
 
@@ -468,47 +578,15 @@ export const Contests: React.FC = () => {
     }
   };
 
-  const handleStartQuiz = async (contest: Contest) => {
-    if (!user) {
-      alert('Please login to start the quiz');
-      return;
-    }
 
-    setIsProcessing(true);
-    try {
-      const response = await fetch(START_QUIZ_API_URL, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ contestId: contest.id })
-      });
-
-      if (response.ok) {
-        const quizData = await response.json();
-        setCurrentQuiz({ ...contest, questions: quizData.questions });
-        setShowQuiz(true);
-      } else {
-        alert('Failed to start quiz. Please try again.');
-      }
-    } catch (err) {
-      console.error('Start quiz error:', err);
-      alert('Failed to start quiz. Please try again.');
-    } finally {
-      setIsProcessing(false);
-    }
-  };
 
   const getButtonText = (contest: Contest) => {
     const registration = userRegistrations[contest.id];
     
     if (contest.status === 'completed') return 'Closed';
     if (contest.status === 'live') {
-      if (registration === 'joined') return 'Start Quiz';
-      if (registration === 'paid' || registration === 'registered') return 'Join Live';
-      return contest.price > 0 ? 'Pay & Register' : 'Register';
-    }
-    if (contest.status === 'upcoming') {
-      if (registration === 'paid' || registration === 'registered') return 'Registered';
-      return contest.price > 0 ? 'Pay & Register' : 'Register';
+      if (registration === 'paid') return 'Start Quiz';
+      return 'Register';
     }
     return 'Register';
   };
@@ -519,18 +597,10 @@ export const Contests: React.FC = () => {
     if (contest.status === 'completed') return;
     
     if (contest.status === 'live') {
-      if (registration === 'joined') {
-        handleStartQuiz(contest);
-      } else if (registration === 'paid' || registration === 'registered') {
-        handleJoinContest(contest.id);
+      if (registration === 'paid') {
+        handleStartQuiz();
       } else {
-        handleRegisterForContest(contest.id, contest.price);
-      }
-    } else if (contest.status === 'upcoming') {
-      if (registration === 'paid' || registration === 'registered') {
-        return; // Already registered
-      } else {
-        handleRegisterForContest(contest.id, contest.price);
+        handleShowContestDetails(contest.id);
       }
     }
   };
@@ -574,9 +644,10 @@ export const Contests: React.FC = () => {
                             <div className="space-y-2">
                                 <label className="text-sm font-semibold text-slate-700">Topic Category</label>
                                 <select 
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500"
+                                    className={`w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500 ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`}
                                     value={formData.category}
                                     onChange={e => setFormData({...formData, category: e.target.value})}
+                                    disabled={editingId}
                                 >
                                     <option>Emergency & Critical Care</option>
                                     <option>Small Animal Surgery</option>
@@ -587,9 +658,10 @@ export const Contests: React.FC = () => {
                             <div className="space-y-2">
                                 <label className="text-sm font-semibold text-slate-700">Duration</label>
                                 <select 
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500"
+                                    className={`w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500 ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`}
                                     value={formData.duration}
                                     onChange={e => setFormData({...formData, duration: e.target.value})}
+                                    disabled={editingId}
                                 >
                                     <option>30 min</option>
                                     <option>60 min</option>
@@ -603,10 +675,51 @@ export const Contests: React.FC = () => {
                              <input 
                                 type="text" 
                                 placeholder="e.g. Fastest Finger First"
-                                className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500"
+                                className={`w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500 ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`}
                                 value={formData.title}
                                 onChange={e => setFormData({...formData, title: e.target.value})}
+                                disabled={editingId}
                              />
+                         </div>
+
+                         <div className="space-y-2">
+                             <label className="text-sm font-semibold text-slate-700">Description</label>
+                             <textarea 
+                                placeholder="Describe what this contest covers..."
+                                className={`w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500 ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                value={formData.description}
+                                onChange={e => setFormData({...formData, description: e.target.value})}
+                                disabled={editingId}
+                                rows={3}
+                             />
+                         </div>
+
+                         <div className="grid grid-cols-2 gap-6">
+                            <div className="space-y-2">
+                                <label className="text-sm font-semibold text-slate-700">Difficulty Level</label>
+                                <select 
+                                    className={`w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500 ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                    value={formData.difficulty}
+                                    onChange={e => setFormData({...formData, difficulty: e.target.value})}
+                                    disabled={editingId}
+                                >
+                                    <option>Easy</option>
+                                    <option>Medium</option>
+                                    <option>Hard</option>
+                                </select>
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-semibold text-slate-700">Passing Score (%)</label>
+                                <input 
+                                    type="number" 
+                                    min="0" 
+                                    max="100"
+                                    value={formData.passingScore}
+                                    onChange={e => setFormData({...formData, passingScore: parseInt(e.target.value)})}
+                                    className={`w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500 ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                    disabled={editingId}
+                                />
+                            </div>
                          </div>
 
                          <div className="grid grid-cols-2 gap-6">
@@ -616,7 +729,8 @@ export const Contests: React.FC = () => {
                                     type="text" 
                                     value={formData.credits}
                                     onChange={e => setFormData({...formData, credits: e.target.value})}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500"
+                                    className={`w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500 ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                    disabled={editingId}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -625,29 +739,83 @@ export const Contests: React.FC = () => {
                                     type="number" 
                                     value={formData.price}
                                     onChange={e => setFormData({...formData, price: parseInt(e.target.value)})}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500"
+                                    className={`w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500 ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                    disabled={editingId}
+                                />
+                            </div>
+                         </div>
+
+                         <div className="grid grid-cols-2 gap-6">
+                            <div className="space-y-2">
+                                <label className="text-sm font-semibold text-slate-700">Start Date</label>
+                                <input 
+                                    type="datetime-local" 
+                                    value={formData.startDate}
+                                    onChange={e => setFormData({...formData, startDate: e.target.value})}
+                                    className={`w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500 ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                    disabled={editingId}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-semibold text-slate-700">End Date</label>
+                                <input 
+                                    type="datetime-local" 
+                                    value={formData.endDate}
+                                    onChange={e => setFormData({...formData, endDate: e.target.value})}
+                                    className={`w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500 ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                    disabled={editingId}
                                 />
                             </div>
                          </div>
 
                          <div className="space-y-2">
-                             <label className="text-sm font-semibold text-slate-700">Contest Status</label>
-                             <select 
-                                 className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500"
-                                 value={formData.status}
-                                 onChange={e => setFormData({...formData, status: e.target.value as 'upcoming' | 'live' | 'completed'})}
-                             >
-                                 <option value="upcoming">Upcoming</option>
-                                 <option value="live">Live</option>
-                                 <option value="completed">Completed</option>
-                             </select>
+                             <label className="text-sm font-semibold text-slate-700">Instructions</label>
+                             <textarea 
+                                placeholder="Instructions for participants..."
+                                className={`w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500 ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                value={formData.instructions}
+                                onChange={e => setFormData({...formData, instructions: e.target.value})}
+                                disabled={editingId}
+                                rows={3}
+                             />
                          </div>
+
+                         {editingId ? (
+                           <div className="space-y-2">
+                               <label className="text-sm font-semibold text-slate-700">Contest Status</label>
+                               <select 
+                                   className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-teal-500"
+                                   value={formData.status}
+                                   onChange={e => setFormData({...formData, status: e.target.value as 'live' | 'completed'})}
+                               >
+                                   <option value="live">Live</option>
+                                   <option value="completed">Completed</option>
+                               </select>
+                           </div>
+                         ) : null}
                          
                          <div className="pt-4 flex justify-between">
                             <button onClick={() => setIsEditorOpen(false)} className="text-slate-500 hover:text-slate-800 font-medium">Cancel</button>
-                            <button onClick={() => setCreateStep(2)} className="bg-green-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-green-700 transition-colors flex items-center">
-                                Next <ArrowRight size={18} className="ml-2"/>
-                            </button>
+                            {editingId ? (
+                              <button 
+                                onClick={handleSubmit} 
+                                disabled={isCreating}
+                                className="bg-green-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+                              >
+                                {isCreating ? (
+                                  <>
+                                    <Loader2 size={16} className="animate-spin" />
+                                    Updating...
+                                  </>
+                                ) : (
+                                  'Update Contest'
+                                )}
+                              </button>
+                            ) : (
+                              <button onClick={() => setCreateStep(2)} className="bg-green-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-green-700 transition-colors flex items-center">
+                                  Next <ArrowRight size={18} className="ml-2"/>
+                              </button>
+                            )}
                          </div>
                      </div>
                  )}
@@ -831,23 +999,25 @@ export const Contests: React.FC = () => {
 
       {!isLoading && (
         <>
-          {/* Filter Tabs */}
-          <div className="flex gap-4 border-b border-slate-200">
-              {['upcoming', 'live', 'completed'].map((tab) => (
-                  <button 
-                    key={tab} 
-                    onClick={() => setActiveTab(tab as any)}
-                    className={`pb-3 px-2 text-sm font-bold uppercase transition-colors border-b-2 ${activeTab === tab ? 'border-green-600 text-green-600' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-                  >
-                      {tab}
-                  </button>
-              ))}
-          </div>
+          {/* Filter Tabs - Only show for admin */}
+          {isAdmin && (
+            <div className="flex gap-4 border-b border-slate-200">
+                {['upcoming', 'live', 'completed'].map((tab) => (
+                    <button 
+                      key={tab} 
+                      onClick={() => setActiveTab(tab as any)}
+                      className={`pb-3 px-2 text-sm font-bold uppercase transition-colors border-b-2 ${activeTab === tab ? 'border-green-600 text-green-600' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+                    >
+                        {tab}
+                    </button>
+                ))}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {filteredContests.length === 0 ? (
                   <div className="col-span-full text-center py-12 bg-white rounded-2xl border border-dashed border-slate-300">
-                      <p className="text-slate-400">No {activeTab} contests found.</p>
+                      <p className="text-slate-400">No {isAdmin ? activeTab : 'live'} contests found.</p>
                   </div>
               ) : (
                 filteredContests.map((contest) => (
@@ -945,56 +1115,62 @@ export const Contests: React.FC = () => {
         </>
       )}
 
-      {/* Quiz Modal */}
-      {showQuiz && currentQuiz && (
+      {/* Contest Details Modal */}
+      {showContestDetails && selectedContest && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-8">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-slate-900">{currentQuiz.title}</h2>
+                <h2 className="text-2xl font-bold text-slate-900">{selectedContest.title}</h2>
                 <button 
-                  onClick={() => {
-                    setShowQuiz(false);
-                    setCurrentQuiz(null);
-                  }}
+                  onClick={() => setShowContestDetails(false)}
                   className="p-2 hover:bg-slate-100 rounded-full transition-colors"
                 >
                   <X size={24} className="text-slate-400" />
                 </button>
               </div>
               
-              <div className="bg-blue-50 p-4 rounded-xl mb-6">
-                <h3 className="font-bold text-blue-900 mb-2">Quiz Instructions</h3>
-                <ul className="text-blue-800 text-sm space-y-1">
-                  <li>• Answer all questions within the time limit</li>
-                  <li>• Each question has only one correct answer</li>
-                  <li>• You cannot go back to previous questions</li>
-                  <li>• Your progress will be saved automatically</li>
-                </ul>
+              <div className="space-y-4 mb-6">
+                <p className="text-slate-600">{selectedContest.description}</p>
+                
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="bg-slate-50 p-3 rounded-lg">
+                    <span className="font-semibold text-slate-700">Duration:</span>
+                    <span className="ml-2 text-slate-600">{selectedContest.duration} minutes</span>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded-lg">
+                    <span className="font-semibold text-slate-700">Questions:</span>
+                    <span className="ml-2 text-slate-600">{selectedContest.numberOfQuestions}</span>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded-lg">
+                    <span className="font-semibold text-slate-700">Difficulty:</span>
+                    <span className="ml-2 text-slate-600">{selectedContest.difficulty}</span>
+                  </div>
+                  <div className="bg-slate-50 p-3 rounded-lg">
+                    <span className="font-semibold text-slate-700">Passing Score:</span>
+                    <span className="ml-2 text-slate-600">{selectedContest.passingScore}%</span>
+                  </div>
+                </div>
+                
+                {selectedContest.instructions && (
+                  <div className="bg-blue-50 p-4 rounded-xl">
+                    <h3 className="font-bold text-blue-900 mb-2">Instructions</h3>
+                    <p className="text-blue-800 text-sm">{selectedContest.instructions}</p>
+                  </div>
+                )}
               </div>
               
-              <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
-                <div className="bg-slate-50 p-3 rounded-lg">
-                  <span className="font-semibold text-slate-700">Duration:</span>
-                  <span className="ml-2 text-slate-600">{currentQuiz.duration}</span>
-                </div>
-                <div className="bg-slate-50 p-3 rounded-lg">
-                  <span className="font-semibold text-slate-700">Questions:</span>
-                  <span className="ml-2 text-slate-600">{currentQuiz.questions?.length || 0}</span>
-                </div>
-              </div>
-              
-              <div className="flex justify-center">
+              <div className="flex justify-between items-center">
+                <span className="text-2xl font-bold text-slate-700">₹{selectedContest.price}</span>
                 <button 
-                  onClick={() => {
-                    alert('Quiz started! This would navigate to the quiz interface.');
-                    setShowQuiz(false);
-                    setCurrentQuiz(null);
-                  }}
+                  onClick={() => handlePayment(selectedContest.id, parseFloat(selectedContest.price))}
                   className="bg-green-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-green-700 transition-colors flex items-center gap-2 shadow-lg"
                 >
-                  <Play size={20} />
-                  Start Quiz Now
+                  {parseFloat(selectedContest.price) > 0 ? (
+                    <><CreditCard size={20} /> Pay & Register</>
+                  ) : (
+                    'Register Free'
+                  )}
                 </button>
               </div>
             </div>

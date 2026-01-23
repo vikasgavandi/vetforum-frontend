@@ -7,7 +7,7 @@ export const MOCK_USERS: User[] = [
     id: '1', 
     firstName: 'Admin', 
     lastName: 'User', 
-    email: 'admin@vetconnect.com', 
+    email: 'admin@vetforumindia.com', 
     role: UserRole.ADMIN, 
     avatar: 'https://i.pravatar.cc/150?u=1',
     location: 'Mumbai, India'
