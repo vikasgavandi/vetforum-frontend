@@ -1177,6 +1177,94 @@ export const Contests: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Quiz Interface */}
+      {showQuiz && quizState.currentQuestion && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-8">
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Question {quizState.progress?.currentQuestionNumber}</h2>
+                  <p className="text-slate-500">Progress: {quizState.progress?.totalQuestionsAnswered} answered</p>
+                </div>
+                <button 
+                  onClick={() => setShowQuiz(false)}
+                  className="p-2 hover:bg-slate-100 rounded-full transition-colors"
+                >
+                  <X size={24} className="text-slate-400" />
+                </button>
+              </div>
+              
+              <div className="mb-6">
+                <h3 className="text-lg font-semibold text-slate-800 mb-4">{quizState.currentQuestion.question}</h3>
+                
+                <div className="space-y-3">
+                  {Object.entries(quizState.currentQuestion.options).map(([key, value]) => (
+                    <label key={key} className="flex items-center p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer">
+                      <input 
+                        type="radio" 
+                        name="answer" 
+                        value={key}
+                        checked={quizState.selectedAnswer === key}
+                        onChange={(e) => setQuizState(prev => ({ ...prev, selectedAnswer: e.target.value }))}
+                        className="mr-3"
+                        disabled={quizState.showResult}
+                      />
+                      <span className="font-medium text-slate-700 mr-2">{key}.</span>
+                      <span className="text-slate-600">{value as string}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              
+              {quizState.showResult && quizState.lastResult && (
+                <div className={`p-4 rounded-xl mb-6 ${
+                  quizState.lastResult.isCorrect ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'
+                }`}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className={`font-bold ${
+                      quizState.lastResult.isCorrect ? 'text-green-700' : 'text-red-700'
+                    }`}>
+                      {quizState.lastResult.isCorrect ? '✓ Correct!' : '✗ Incorrect'}
+                    </span>
+                    {!quizState.lastResult.isCorrect && (
+                      <span className="text-slate-600">Correct answer: {quizState.lastResult.correctAnswer}</span>
+                    )}
+                  </div>
+                  {quizState.lastResult.explanation && (
+                    <p className="text-slate-600 text-sm">{quizState.lastResult.explanation}</p>
+                  )}
+                </div>
+              )}
+              
+              <div className="flex justify-between">
+                <div className="text-sm text-slate-500">
+                  Score: {quizState.lastResult?.progress?.scorePercentage || 0}%
+                </div>
+                <div className="flex gap-3">
+                  {!quizState.showResult ? (
+                    <button 
+                      onClick={handleSubmitAnswer}
+                      disabled={!quizState.selectedAnswer}
+                      className="bg-blue-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50"
+                    >
+                      Submit Answer
+                    </button>
+                  ) : (
+                    <button 
+                      onClick={handleNextQuestion}
+                      className="bg-green-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-green-700 transition-colors"
+                    >
+                      {quizState.lastResult?.progress?.isCompleted ? 'Finish Quiz' : 'Next Question'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
