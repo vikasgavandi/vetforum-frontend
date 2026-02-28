@@ -8,7 +8,7 @@ import vetfulllogo from '../images/Vet forum india logo final.svg';
 
 export const Register: React.FC = () => {
   const navigate = useNavigate();
-  const { register, authError, clearAuthError } = useAuth();
+  const { register, requestOtp, authError, clearAuthError } = useAuth();
 
   // Step Management
   const [role, setRole] = useState<"veterinarian" | "non-veterinarian" | null>(
@@ -40,21 +40,25 @@ export const Register: React.FC = () => {
     qualification: "",
 
     document: null as File | null,
+    otp: "",
   });
+
+  const [isOtpSent, setIsOtpSent] = useState(false);
+  const [isLoadingOtp, setIsLoadingOtp] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-  if (e.target.files && e.target.files[0]) {
-    const selectedFile = e.target.files[0];
-    setFormData(prev => ({ ...prev, document: selectedFile }));
-    if (clearAuthError) clearAuthError();
-  }
-};
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const selectedFile = e.target.files[0];
+      setFormData(prev => ({ ...prev, document: selectedFile }));
+      if (clearAuthError) clearAuthError();
+    }
+  };
 
-const triggerFileInput = () => {
+  const triggerFileInput = () => {
     fileInputRef.current?.click();
-};
+  };
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -67,19 +71,19 @@ const triggerFileInput = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    
+
     // Validate role selection
     if (!role) {
       setError("Please select whether you are a veterinarian or not");
       return;
     }
-    
+
     // Validate veterinarian type if user is a veterinarian
     if (role === "veterinarian" && !vetType) {
       setError("Please select whether you are a student or graduated");
       return;
     }
-    
+
     // Validate required fields for students
     if (role === "veterinarian" && vetType === VetType.STUDENT) {
       if (!formData.college.trim()) {
@@ -95,7 +99,7 @@ const triggerFileInput = () => {
         return;
       }
     }
-    
+
     // Validate required fields for graduated veterinarians
     if (role === "veterinarian" && vetType === VetType.GRADUATED) {
       if (!formData.qualification.trim()) {
@@ -107,13 +111,13 @@ const triggerFileInput = () => {
         return;
       }
     }
-    
+
     // Validate document upload for veterinarians
     if (role === "veterinarian" && !formData.document) {
       setError("Proof document is required for veterinarians");
       return;
     }
-    
+
     // Basic validation
     if (formData.password !== formData.confirmPassword) {
       setError("Passwords do not match");
@@ -171,6 +175,37 @@ const triggerFileInput = () => {
     }
   };
 
+  const handleSendOTP = async () => {
+    setError("");
+
+    // Validate email before sending OTP
+    if (!formData.email.trim()) {
+      setError("Email is required to send OTP");
+      return;
+    }
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      setError("Please enter a valid email address");
+      return;
+    }
+
+    setIsLoadingOtp(true);
+    try {
+      const result = await requestOtp(formData.email, formData.firstName);
+      if (result.success) {
+        setIsOtpSent(true);
+      } else {
+        setError(result.error || "Failed to send OTP");
+      }
+    } catch (err) {
+      setError("An error occurred while sending OTP");
+    } finally {
+      setIsLoadingOtp(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex bg-white">
       {/* Left Sidebar */}
@@ -188,7 +223,7 @@ const triggerFileInput = () => {
             India
           </h1> */}
           <p className="text-blue-100 text-lg">
-           Let's Connect with purpose, Innovate with passion and Elevate our shared vision.
+            Let's Connect with purpose, Innovate with passion and Elevate our shared vision.
           </p>
         </div>
         <div className="text-sm text-blue-200">
@@ -329,11 +364,10 @@ const triggerFileInput = () => {
                   type="button"
                   onClick={() => { setRole("veterinarian"); if (clearAuthError) clearAuthError(); }}
                   className={`flex-1 py-3 px-4 rounded-xl border-2 font-semibold transition-all flex items-center justify-center gap-2
-                                ${
-                                  role === "veterinarian"
-                                    ? "border-[#0065bd] bg-blue-50 text-[#0065bd]"
-                                    : "border-slate-200 text-slate-500 hover:bg-slate-50"
-                                }`}
+                                ${role === "veterinarian"
+                      ? "border-[#0065bd] bg-blue-50 text-[#0065bd]"
+                      : "border-slate-200 text-slate-500 hover:bg-slate-50"
+                    }`}
                 >
                   <CheckCircle
                     size={18}
@@ -347,11 +381,10 @@ const triggerFileInput = () => {
                   type="button"
                   onClick={() => { setRole("non-veterinarian"); if (clearAuthError) clearAuthError(); }}
                   className={`flex-1 py-3 px-4 rounded-xl border-2 font-semibold transition-all flex items-center justify-center gap-2
-                                ${
-                                  role === "non-veterinarian"
-                                    ? "border-[#0065bd] bg-blue-50 text-[#0065bd]"
-                                    : "border-slate-200 text-slate-500 hover:bg-slate-50"
-                                }`}
+                                ${role === "non-veterinarian"
+                      ? "border-[#0065bd] bg-blue-50 text-[#0065bd]"
+                      : "border-slate-200 text-slate-500 hover:bg-slate-50"
+                    }`}
                 >
                   <CheckCircle
                     size={18}
@@ -375,22 +408,20 @@ const triggerFileInput = () => {
                     <button
                       type="button"
                       onClick={() => { setVetType(VetType.STUDENT); if (clearAuthError) clearAuthError(); }}
-                      className={`px-4 py-2 rounded-lg text-sm font-medium border ${
-                        vetType === VetType.STUDENT
-                          ? "bg-[#0065bd] text-white border-[#0065bd]"
-                          : "bg-white text-slate-600 border-slate-300"
-                      }`}
+                      className={`px-4 py-2 rounded-lg text-sm font-medium border ${vetType === VetType.STUDENT
+                        ? "bg-[#0065bd] text-white border-[#0065bd]"
+                        : "bg-white text-slate-600 border-slate-300"
+                        }`}
                     >
                       Student
                     </button>
                     <button
                       type="button"
                       onClick={() => { setVetType(VetType.GRADUATED); if (clearAuthError) clearAuthError(); }}
-                      className={`px-4 py-2 rounded-lg text-sm font-medium border ${
-                        vetType === VetType.GRADUATED
-                          ? "bg-[#0065bd] text-white border-[#0065bd]"
-                          : "bg-white text-slate-600 border-slate-300"
-                      }`}
+                      className={`px-4 py-2 rounded-lg text-sm font-medium border ${vetType === VetType.GRADUATED
+                        ? "bg-[#0065bd] text-white border-[#0065bd]"
+                        : "bg-white text-slate-600 border-slate-300"
+                        }`}
                     >
                       Graduated
                     </button>
@@ -500,16 +531,16 @@ const triggerFileInput = () => {
                     className="hidden"
                     accept=".pdf,.jpg,.jpeg,.png" // Optional: limit file types
                   />
-                  <div 
+                  <div
                     onClick={triggerFileInput}
                     className={`border-2 border-dashed rounded-lg p-6 flex flex-col items-center justify-center transition-colors cursor-pointer
                       ${formData.document ? 'border-green-500 bg-green-50' : 'border-slate-300 bg-white hover:border-[#0065bd] hover:text-[#0065bd] text-slate-500'}`}
                   >
-        <Upload size={24} className="mb-2" />
-        <span className="text-sm">
-            {formData.document ? `Selected: ${formData.document.name}` : 'Click to upload document'}
-        </span>
-    </div>
+                    <Upload size={24} className="mb-2" />
+                    <span className="text-sm">
+                      {formData.document ? `Selected: ${formData.document.name}` : 'Click to upload document'}
+                    </span>
+                  </div>
                 </div>
               </div>
             )}
@@ -548,11 +579,46 @@ const triggerFileInput = () => {
               </div>
             </div>
 
+            {isOtpSent && (
+              <div className="space-y-2 animate-in fade-in slide-in-from-top-4 duration-300">
+                <label className="text-sm font-bold text-[#0065bd]">
+                  One-Time Password (OTP) *
+                </label>
+                <p className="text-xs text-slate-500">
+                  Please enter the 6-digit code sent to <strong>{formData.email}</strong>
+                </p>
+                <input
+                  type="text"
+                  name="otp"
+                  required
+                  maxLength={6}
+                  className="w-full bg-blue-50 border-2 border-[#0065bd] rounded-lg p-3 text-center text-2xl font-bold tracking-[1em] outline-none focus:ring-4 focus:ring-blue-100"
+                  onChange={handleInputChange}
+                  placeholder="000000"
+                />
+                <button
+                  type="button"
+                  onClick={handleSendOTP}
+                  disabled={isLoadingOtp}
+                  className="text-xs text-[#0065bd] font-medium hover:underline disabled:opacity-50"
+                >
+                  {isLoadingOtp ? 'Sending...' : "Didn't receive code? Resend"}
+                </button>
+              </div>
+            )}
+
             <button
               type="submit"
-              className="w-full py-4 bg-[#7ab84f] hover:bg-[#6ca545] text-white font-bold rounded-xl transition-all shadow-lg mt-6 text-lg"
+              disabled={isLoadingOtp}
+              onClick={(e) => {
+                if (!isOtpSent) {
+                  e.preventDefault();
+                  handleSendOTP();
+                }
+              }}
+              className="w-full py-4 bg-[#7ab84f] hover:bg-[#6ca545] text-white font-bold rounded-xl transition-all shadow-lg mt-6 text-lg disabled:opacity-75"
             >
-              Sign Up
+              {!isOtpSent ? (isLoadingOtp ? 'Sending OTP...' : 'Verify Email via OTP') : 'Complete Registration'}
             </button>
           </form>
         </div>

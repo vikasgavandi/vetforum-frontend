@@ -1,16 +1,24 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, UserRole } from '../types';
-import { MOCK_USERS } from '../services/mockDatabase';
+
+// Use localhost for development, production URL for deployed
+import { API_BASE_URL } from '../src/config';
+
+// Use centralized configuration
+const API_BASE = API_BASE_URL;
 
 interface AuthContextType {
   user: User | null;
-  login: (email: string, role: UserRole, password:string) => Promise<boolean>;
+  login: (email: string, role: UserRole, password: string) => Promise<boolean>;
   authError?: string | null;
   clearAuthError?: () => void;
   logout: () => void;
-  register: (userData: any) => Promise<{ success: boolean; error?: string }>;
+  register: (userData: any, otp?: string) => Promise<{ success: boolean; error?: string }>;
+  requestOtp: (email: string, firstName: string) => Promise<{ success: boolean; error?: string }>;
   updateUser: (updatedData: any) => Promise<{ success: boolean; error?: string }>;
+  uploadProfilePhoto: (file: File) => Promise<{ success: boolean; error?: string }>;
+  deleteProfilePhoto: () => Promise<{ success: boolean; error?: string }>;
   fetchProfile: () => Promise<void>;
   isLoading: boolean;
 }
@@ -32,40 +40,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(false);
   }, []);
 
-  // const login = async (email: string, role: UserRole): Promise<boolean> => {
-  //   // Mock login logic
-  //   const foundUser = MOCK_USERS.find(u => u.email === email && u.role === role);
-  //   if (foundUser) {
-  //     setUser(foundUser);
-  //     localStorage.setItem('vet_app_user', JSON.stringify(foundUser));
-  //     return true;
-  //   }
-  //   // Auto-create user for demo purposes if not found in mock list but matches email format
-  //   if (email.includes('@')) {
-  //       const newUser: User = {
-  //           id: Date.now().toString(),
-  //           firstName: 'Demo',
-  //           lastName: role.charAt(0).toUpperCase() + role.slice(1),
-  //           email,
-  //           role,
-  //           avatar: `https://picsum.photos/200?random=${Date.now()}`
-  //       };
-  //       setUser(newUser);
-  //       localStorage.setItem('vet_app_user', JSON.stringify(newUser));
-  //       return true;
-  //   }
-  //   return false;
-  // };
-
-
   const login = async (email: string, role: UserRole, password: string): Promise<boolean> => {
     setIsLoading(true);
     setAuthError(null);
     try {
-      const response = await fetch('https://vetforumindia.com/api/vetforumindia/v1/authentication/login', {
+      const response = await fetch(`${API_BASE}/authentication/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, role: role}),
+        body: JSON.stringify({ email, password, role: role }),
       });
       const data = await response.json();
 
@@ -107,7 +89,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
     try {
       const formData = new FormData();
-      
+
       // Add all user data to FormData
       Object.keys(userData).forEach(key => {
         if (userData[key] !== undefined && userData[key] !== null) {
@@ -119,7 +101,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       });
 
-      const response = await fetch('https://vetforumindia.com/api/vetforumindia/v1/authentication/register', {
+      if (userData.otp) {
+        formData.append('otp', userData.otp);
+      }
+
+      const response = await fetch(`${API_BASE}/authentication/register`, {
         method: 'POST',
         body: formData,
       });
@@ -137,11 +123,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (responseData.token) {
         localStorage.setItem('auth_token', responseData.token);
       }
-      
+
       return { success: true };
     } catch (error) {
       console.error("Registration Error:", error);
       const errorMessage = error instanceof Error ? error.message : "Network error occurred";
+      return { success: false, error: errorMessage };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const requestOtp = async (email: string, firstName: string): Promise<{ success: boolean; error?: string }> => {
+    setIsLoading(true);
+    setAuthError(null);
+    try {
+      const response = await fetch(`${API_BASE}/authentication/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, firstName }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        const errorMessage = data.message || data.error || `OTP request failed (${response.status})`;
+        setAuthError(errorMessage);
+        return { success: false, error: errorMessage };
+      }
+
+      return { success: true };
+    } catch (error) {
+      console.error("OTP Request Error:", error);
+      const errorMessage = error instanceof Error ? error.message : "Network error occurred";
+      setAuthError(errorMessage);
       return { success: false, error: errorMessage };
     } finally {
       setIsLoading(false);
@@ -153,7 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!token) return;
 
     try {
-      const response = await fetch('https://vetforumindia.com/api/vetforumindia/v1/authentication/profile', {
+      const response = await fetch(`${API_BASE}/authentication/profile`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -175,25 +190,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!token) return { success: false, error: 'No authentication token' };
 
     try {
-      const formData = new FormData();
-      
-      // Add all updated data to FormData
-      Object.keys(updatedData).forEach(key => {
-        if (updatedData[key] !== undefined && updatedData[key] !== null) {
-          if (updatedData[key] instanceof File) {
-            formData.append(key, updatedData[key]);
-          } else {
-            formData.append(key, updatedData[key].toString());
-          }
-        }
-      });
-
-      const response = await fetch('https://vetforumindia.com/api/vetforumindia/v1/authentication/profile', {
+      const response = await fetch(`${API_BASE}/authentication/profile`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
         },
-        body: formData,
+        body: JSON.stringify(updatedData),
       });
 
       const responseData = await response.json();
@@ -212,8 +215,68 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const uploadProfilePhoto = async (file: File): Promise<{ success: boolean; error?: string }> => {
+    const token = localStorage.getItem('auth_token');
+    if (!token) return { success: false, error: 'No authentication token' };
+
+    try {
+      const formData = new FormData();
+      formData.append('photo', file);
+
+      const response = await fetch(`${API_BASE}/authentication/profile/upload-photo`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+        body: formData,
+      });
+
+      const responseData = await response.json();
+
+      if (!response.ok) {
+        const errorMessage = responseData.message || responseData.error || 'Upload failed';
+        return { success: false, error: errorMessage };
+      }
+
+      setUser(responseData.user);
+      localStorage.setItem('vet_app_user', JSON.stringify(responseData.user));
+      return { success: true };
+    } catch (error) {
+      console.error('Photo upload error:', error);
+      return { success: false, error: 'Network error occurred' };
+    }
+  };
+
+  const deleteProfilePhoto = async (): Promise<{ success: boolean; error?: string }> => {
+    const token = localStorage.getItem('auth_token');
+    if (!token) return { success: false, error: 'No authentication token' };
+
+    try {
+      const response = await fetch(`${API_BASE}/authentication/profile/delete-photo`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      const responseData = await response.json();
+
+      if (!response.ok) {
+        const errorMessage = responseData.message || responseData.error || 'Delete failed';
+        return { success: false, error: errorMessage };
+      }
+
+      setUser(responseData.user);
+      localStorage.setItem('vet_app_user', JSON.stringify(responseData.user));
+      return { success: true };
+    } catch (error) {
+      console.error('Photo delete error:', error);
+      return { success: false, error: 'Network error occurred' };
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, register, updateUser, fetchProfile, isLoading, authError, clearAuthError: () => setAuthError(null) }}>
+    <AuthContext.Provider value={{ user, login, logout, register, requestOtp, updateUser, uploadProfilePhoto, deleteProfilePhoto, fetchProfile, isLoading, authError, clearAuthError: () => setAuthError(null) }}>
       {children}
     </AuthContext.Provider>
   );

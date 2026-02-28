@@ -1,218 +1,283 @@
-
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { MOCK_CONSULTATIONS, MOCK_USERS } from '../services/mockDatabase';
-import { Consultation, UserRole, VetType } from '../types';
-import { Calendar, Clock, Search, Filter, Video, FileText } from 'lucide-react';
+import {
+  Calendar, Clock, Video, FileText,
+  CreditCard, Loader2, CheckCircle2, AlertCircle,
+  ExternalLink, ChevronRight, User as UserIcon
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { API_BASE_URL } from '../src/config';
+
+interface Appointment {
+  id: number;
+  appointmentDate: string;
+  duration: number;
+  consultationFee: number;
+  reasonForConsultation: string;
+  status: 'pending' | 'confirmed' | 'rescheduled' | 'completed' | 'cancelled';
+  paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
+  zoomJoinUrl?: string;
+  zoomStartUrl?: string;
+  zoomPassword?: string;
+  calendarLinks?: {
+    google: string;
+    ics: string;
+  };
+  doctor?: {
+    id: number;
+    name: string;
+    specialization: string;
+  };
+  patient?: {
+    id: number;
+    firstName: string;
+    lastName: string;
+  };
+}
 
 export const Consultations: React.FC = () => {
   const { user } = useAuth();
-  const [consultations, setConsultations] = useState<Consultation[]>(MOCK_CONSULTATIONS);
-  const [filter, setFilter] = useState<'all' | 'scheduled' | 'completed'>('all');
-  
-  // For booking modal
-  const [isBookingOpen, setIsBookingOpen] = useState(false);
-  const [selectedVet, setSelectedVet] = useState<string>('');
-  const [bookingDate, setBookingDate] = useState('');
-  const [bookingReason, setBookingReason] = useState('');
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('all');
+  const [payingId, setPayingId] = useState<number | null>(null);
 
-  const availableVets = MOCK_USERS.filter(u => u.role === UserRole.VET);
+  const API_BASE = API_BASE_URL;
 
-  const filteredConsultations = consultations.filter(c => {
-    if (filter === 'all') return true;
-    return c.status === filter;
-  });
+  useEffect(() => {
+    fetchAppointments();
+  }, [user, filter]);
 
-  const handleBook = (e: React.FormEvent) => {
-    e.preventDefault();
+  const fetchAppointments = async () => {
     if (!user) return;
-    
-    const vet = availableVets.find(v => v.id === selectedVet);
-    if (!vet) return;
+    setLoading(true);
+    try {
+      const token = localStorage.getItem('auth_token');
+      const endpoint = user.role === 'veterinarian'
+        ? `${API_BASE}/appointments/doctors/me`
+        : `${API_BASE}/appointments/user`;
 
-    const newConsultation: Consultation = {
-        id: `c-${Date.now()}`,
-        userId: user.id,
-        userName: `${user.firstName} ${user.lastName}`,
-        vetId: vet.id,
-        vetName: `${vet.firstName} ${vet.lastName}`,
-        date: new Date(bookingDate).toISOString(),
-        reason: bookingReason,
-        status: 'scheduled',
-        fee: 50 // Fixed fee for demo
-    };
+      const response = await fetch(`${endpoint}${filter !== 'all' ? `?status=${filter}` : ''}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const data = await response.json();
+      if (data.success) {
+        setAppointments(data.data);
+      }
+    } catch (error) {
+      console.error('Error fetching appointments', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    setConsultations([...consultations, newConsultation]);
-    setIsBookingOpen(false);
-    // Reset form
-    setSelectedVet('');
-    setBookingDate('');
-    setBookingReason('');
+  const handlePayment = async (appointmentId: number) => {
+    setPayingId(appointmentId);
+    try {
+      const token = localStorage.getItem('auth_token');
+      // 1. Create Order
+      const orderResponse = await fetch(`${API_BASE}/payments/create-order`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ appointmentId })
+      });
+      const orderData = await orderResponse.json();
+
+      if (orderData.success) {
+        // 2. Simulate Payment Verification (since we are in dev/bypass mode)
+        // In a real app, this would be the Razorpay callback
+        const verifyResponse = await fetch(`${API_BASE}/payments/verify`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            appointmentId,
+            razorpay_order_id: orderData.data.orderId,
+            razorpay_payment_id: 'pay_simulated_' + Date.now(),
+            razorpay_signature: 'simulated_sig'
+          })
+        });
+
+        const verifyData = await verifyResponse.json();
+        if (verifyData.success) {
+          alert('Payment Successful! Video consultation link activated.');
+          fetchAppointments();
+        }
+      }
+    } catch (error) {
+      console.error('Payment failed', error);
+      alert('Payment processing failed');
+    } finally {
+      setPayingId(null);
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
+    <div className="space-y-8">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-           <h1 className="text-2xl font-bold text-slate-900">Experts</h1>
-           <p className="text-slate-500">Manage your appointments and history.</p>
+          <h1 className="text-3xl font-black text-slate-800 tracking-tight">Consultations</h1>
+          <p className="text-slate-500 font-medium">Manage your video appointments and health records.</p>
         </div>
-        {user?.role === UserRole.USER && (
-          <button 
-            onClick={() => setIsBookingOpen(true)}
-            className="mt-4 md:mt-0 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 shadow-sm font-medium transition-all"
+        {user?.role !== 'veterinarian' && (
+          <Link
+            to="/doctors"
+            className="bg-[#0065bd] hover:bg-blue-700 text-white px-6 py-3 rounded-2xl font-black transition-all shadow-xl shadow-blue-100 flex items-center gap-2"
           >
-            + Book New Consultation
-          </button>
+            Book New Specialist
+          </Link>
         )}
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex space-x-1 bg-white p-1 rounded-lg border border-slate-200 w-fit">
-        {(['all', 'scheduled', 'completed'] as const).map((f) => (
+      <div className="flex p-1.5 bg-slate-100 rounded-2xl w-fit border border-slate-200">
+        {(['all', 'pending', 'confirmed', 'completed'] as const).map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium capitalize transition-colors ${
-              filter === f ? 'bg-teal-50 text-teal-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-            }`}
+            className={`px-6 py-2 rounded-xl text-sm font-black uppercase tracking-widest transition-all ${filter === f ? 'bg-white text-[#0065bd] shadow-sm' : 'text-slate-400 hover:text-slate-600'
+              }`}
           >
             {f}
           </button>
         ))}
       </div>
 
-      {/* List */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 border-b border-slate-200">
-              <tr>
-                <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Doctor / Patient</th>
-                <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Date & Time</th>
-                <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Status</th>
-                <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Reason</th>
-                <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredConsultations.map((c) => (
-                <tr key={c.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-6 py-4">
-                    <div className="font-medium text-slate-900">
-                        {user?.role === UserRole.VET ? (
-                            c.userName 
-                        ) : (
-                            <Link to={`/vet/${c.vetId}`} className="hover:text-green-600 hover:underline">
-                                {c.vetName}
-                            </Link>
-                        )}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-slate-600 text-sm">
-                    <div className="flex flex-col">
-                        <span>{new Date(c.date).toLocaleDateString()}</span>
-                        <span className="text-xs text-slate-400">{new Date(c.date).toLocaleTimeString()}</span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize
-                        ${c.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 
-                          c.status === 'completed' ? 'bg-green-100 text-green-800' : 
-                          'bg-red-100 text-red-800'}`}>
-                      {c.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600 max-w-xs truncate">
-                    {c.reason}
-                  </td>
-                  <td className="px-6 py-4">
-                    {c.status === 'scheduled' ? (
-                       <Link 
-                        to={`/consultation/${c.id}/room`}
-                        className="inline-flex items-center text-green-600 hover:text-green-800 font-medium text-sm"
-                       >
-                         <Video size={16} className="mr-1.5" /> Join
-                       </Link>
-                    ) : (
-                        <button className="inline-flex items-center text-slate-500 hover:text-slate-700 font-medium text-sm">
-                            <FileText size={16} className="mr-1.5" /> Summary
-                        </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {filteredConsultations.length === 0 && (
-                <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-slate-500">
-                        No consultations found.
-                    </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+      {loading ? (
+        <div className="flex flex-col items-center justify-center p-20">
+          <Loader2 className="animate-spin text-[#0065bd] mb-4" size={40} />
+          <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">Syncing Appointments...</p>
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6">
+          {appointments.map((appt) => (
+            <div key={appt.id} className="group bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-xl transition-all p-6 md:p-8 flex flex-col md:flex-row gap-8 items-start md:items-center">
 
-      {/* Booking Modal */}
-      {isBookingOpen && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
-            <h2 className="text-xl font-bold text-slate-900 mb-4">Book a Consultation</h2>
-            <form onSubmit={handleBook} className="space-y-4">
-                <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">Select Veterinarian</label>
-                    <select 
-                        required
-                        value={selectedVet}
-                        onChange={(e) => setSelectedVet(e.target.value)}
-                        className="w-full rounded-lg border-slate-300 border p-2.5 focus:ring-2 focus:ring-green-500 outline-none"
-                    >
-                        <option value="">-- Choose a Vet --</option>
-                        {availableVets.map(v => (
-                            <option key={v.id} value={v.id}>Dr. {v.lastName} ({v.specialization || 'General'})</option>
-                        ))}
-                    </select>
+              {/* Status Circle */}
+              <div className="shrink-0 flex items-center justify-center w-20 h-20 rounded-2xl bg-slate-50 border border-slate-100 relative group-hover:bg-blue-50 group-hover:border-blue-100 transition-colors">
+                <Calendar className="text-slate-300 group-hover:text-[#0065bd] transition-colors" size={32} />
+                <div className={`absolute -top-2 -right-2 w-6 h-6 rounded-full border-4 border-white flex items-center justify-center
+                      ${appt.status === 'confirmed' ? 'bg-green-500' :
+                    appt.status === 'pending' ? 'bg-orange-400' :
+                      appt.status === 'completed' ? 'bg-blue-500' : 'bg-red-400'}`}>
+                  {appt.status === 'confirmed' && <CheckCircle2 size={12} className="text-white" />}
                 </div>
-                <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">Date & Time</label>
-                    <input 
-                        type="datetime-local"
-                        required
-                        value={bookingDate}
-                        onChange={(e) => setBookingDate(e.target.value)}
-                        className="w-full rounded-lg border-slate-300 border p-2.5 focus:ring-2 focus:ring-green-500 outline-none"
-                    />
+              </div>
+
+              {/* Appointment Info */}
+              <div className="flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md 
+                          ${appt.paymentStatus === 'paid' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
+                    {appt.paymentStatus === 'paid' ? 'Paid' : 'Payment Required'}
+                  </span>
+                  <span className="text-slate-300">•</span>
+                  <span className="text-sm font-bold text-slate-400 flex items-center gap-1.5">
+                    <Clock size={14} /> {appt.duration} Minutes
+                  </span>
                 </div>
-                <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">Reason for Visit</label>
-                    <textarea 
-                        required
-                        rows={3}
-                        value={bookingReason}
-                        onChange={(e) => setBookingReason(e.target.value)}
-                        className="w-full rounded-lg border-slate-300 border p-2.5 focus:ring-2 focus:ring-green-500 outline-none"
-                        placeholder="Describe symptoms..."
-                    />
+
+                <h3 className="text-xl font-black text-slate-800">
+                  {user?.role === 'veterinarian'
+                    ? `Patient: ${appt.patient?.firstName} ${appt.patient?.lastName}`
+                    : `Dr. ${appt.doctor?.name}`
+                  }
+                </h3>
+
+                <p className="text-slate-500 font-medium line-clamp-1 italic">"{appt.reasonForConsultation}"</p>
+
+                <div className="flex items-center gap-4 pt-2">
+                  <div className="px-4 py-2 bg-slate-50 rounded-xl border border-slate-100 text-slate-700 font-black text-xs">
+                    {new Date(appt.appointmentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </div>
+                  <div className="px-4 py-2 bg-slate-50 rounded-xl border border-slate-100 text-slate-700 font-black text-xs">
+                    {new Date(appt.appointmentDate).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                  </div>
                 </div>
-                <div className="pt-2 flex space-x-3">
-                    <button 
-                        type="button" 
-                        onClick={() => setIsBookingOpen(false)}
-                        className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 font-medium"
-                    >
-                        Cancel
-                    </button>
-                    <button 
-                        type="submit" 
-                        className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium"
-                    >
-                        Confirm Booking
-                    </button>
-                </div>
-            </form>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="shrink-0 w-full md:w-auto flex flex-col gap-3">
+                {appt.paymentStatus === 'pending' && user?.role !== 'veterinarian' ? (
+                  <button
+                    onClick={() => handlePayment(appt.id)}
+                    disabled={payingId === appt.id}
+                    className="bg-green-500 hover:bg-green-600 text-white px-8 py-4 rounded-2xl font-black flex items-center justify-center gap-2 shadow-lg shadow-green-100 transition-all active:scale-95 disabled:opacity-50"
+                  >
+                    {payingId === appt.id ? <Loader2 className="animate-spin" /> : <CreditCard size={20} />}
+                    Pay ₹{appt.consultationFee}
+                  </button>
+                ) : appt.status === 'confirmed' && appt.paymentStatus === 'paid' ? (
+                  <div className="flex flex-col gap-3">
+                    {appt.zoomJoinUrl || appt.zoomStartUrl ? (
+                      <a
+                        href={user?.role === 'veterinarian' ? appt.zoomStartUrl : appt.zoomJoinUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-[#0065bd] hover:bg-blue-700 text-white px-8 py-4 rounded-2xl font-black flex items-center justify-center gap-2 shadow-lg shadow-blue-100 transition-all animate-pulse"
+                      >
+                        <Video size={20} /> {user?.role === 'veterinarian' ? 'Start Meeting' : 'Join Meeting'}
+                      </a>
+                    ) : (
+                      <div className="bg-slate-50 p-3 rounded-2xl border border-dashed border-slate-200 text-center mb-1">
+                        <p className="text-slate-400 font-bold text-[10px] uppercase tracking-tighter">Meeting details being prepared</p>
+                      </div>
+                    )}
+
+                    {appt.calendarLinks && (
+                      <div className="flex gap-2">
+                        <a
+                          href={appt.calendarLinks.google}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all"
+                        >
+                          <Calendar size={12} /> Google
+                        </a>
+                        <a
+                          href={appt.calendarLinks.ics}
+                          download={`consultation_${appt.id}.ics`}
+                          className="flex-1 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all"
+                        >
+                          <FileText size={12} /> iCal/Outlook
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                ) : appt.status === 'completed' ? (
+                  <button className="bg-slate-800 hover:bg-slate-900 text-white px-8 py-4 rounded-2xl font-black flex items-center justify-center gap-2 transition-all">
+                    <FileText size={20} /> View Summary
+                  </button>
+                ) : (
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-dashed border-slate-200 text-center">
+                    <p className="text-slate-400 font-bold text-[10px] uppercase tracking-tighter">Waiting for confirmation</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {appointments.length === 0 && !loading && (
+        <div className="text-center p-20 bg-slate-50 rounded-[40px] border-4 border-dashed border-slate-200">
+          <div className="w-20 h-20 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl text-slate-200">
+            <Calendar size={40} />
           </div>
+          <h3 className="text-2xl font-black text-slate-300">No appointments found.</h3>
+          <p className="text-slate-400 font-medium mt-2">Your scheduled consultations will appear here.</p>
+          {user?.role !== 'veterinarian' && (
+            <Link to="/doctors" className="mt-8 inline-flex items-center gap-2 text-[#0065bd] font-black hover:underline group">
+              Browse Specialists <ChevronRight size={18} className="group-hover:translate-x-1 transition-transform" />
+            </Link>
+          )}
         </div>
       )}
     </div>

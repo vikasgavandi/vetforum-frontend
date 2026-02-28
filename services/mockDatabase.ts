@@ -2,6 +2,7 @@
 import { User, UserRole, Consultation, Post, Job, Contest } from '../types';
 
 // Initial Mock Data
+// Initial Mock Data
 export const MOCK_USERS: User[] = [
   { 
     id: '1', 
@@ -9,18 +10,16 @@ export const MOCK_USERS: User[] = [
     lastName: 'User', 
     email: 'admin@vetforumindia.com', 
     role: UserRole.ADMIN, 
-    avatar: 'https://i.pravatar.cc/150?u=1',
     location: 'Mumbai, India'
   },
   { 
     id: '2', 
     firstName: 'Dr. Sarah', 
     lastName: 'Connor', 
-    email: 'sarah@vetconnect.com', 
+    email: 'sarah@vetforumindia.com', 
     role: UserRole.VET, 
     specialization: 'Small Animal Surgeon', 
     isApproved: true, 
-    avatar: 'https://i.pravatar.cc/150?u=2',
     phone: '+91 98765 43210',
     location: 'Bangalore, India',
     bio: 'Experienced surgeon with over 10 years of practice in small animal care. Passionate about animal welfare and advanced surgical procedures. I specialize in orthopedic and soft tissue surgeries for cats and dogs.',
@@ -51,9 +50,8 @@ export const MOCK_USERS: User[] = [
     id: '3', 
     firstName: 'Preetam', 
     lastName: 'Kumar', 
-    email: 'preetam@vetconnect.com', 
+    email: 'preetam@vetforumindia.com', 
     role: UserRole.USER, 
-    avatar: 'https://i.pravatar.cc/150?u=3',
     location: 'Delhi, India',
     currentPosition: 'Pet Owner',
     bio: 'Proud owner of a Golden Retriever named Max. Interested in learning more about pet nutrition.'
@@ -62,11 +60,10 @@ export const MOCK_USERS: User[] = [
     id: '4', 
     firstName: 'Dr. Mark', 
     lastName: 'Sloan', 
-    email: 'mark@vetconnect.com', 
+    email: 'mark@vetforumindia.com', 
     role: UserRole.VET, 
     specialization: 'Dermatology', 
     isApproved: false, 
-    avatar: 'https://i.pravatar.cc/150?u=4',
     location: 'Pune, India',
     fee: 400,
     experience: '5 Years',
@@ -93,20 +90,24 @@ export const MOCK_POSTS: Post[] = [
   { id: 'p1', authorId: '2', authorName: 'Dr. Sarah Connor', authorRole: UserRole.VET, content: 'Remember to keep your pets hydrated during this summer heatwave!', likes: 12, createdAt: new Date().toISOString(), type: 'post' },
   { id: 'p2', authorId: '1', authorName: 'Admin', authorRole: UserRole.ADMIN, content: 'System Maintenance scheduled for Sunday 2 AM.', likes: 50, createdAt: new Date().toISOString(), type: 'announcement', title: 'System Update' },
   { id: 'b1', authorId: '2', authorName: 'Dr. Sarah Connor', authorRole: UserRole.VET, content: 'Detailed guide on feline nutrition...', likes: 34, createdAt: new Date().toISOString(), type: 'blog', title: 'Feline Nutrition 101' },
-  { id: 'b2', authorId: '2', authorName: 'Dr. Sarah Connor', authorRole: UserRole.VET, content: 'Detailed guide on feline nutrition...', likes: 34, createdAt: new Date().toISOString(), type: 'blog', title: 'Feline Nutrition 101' },
+  { id: 'b2', authorId: '2', authorName: 'Dr. Sarah Connor', authorRole: UserRole.VET, content: 'Advances in Veterinary Surgery techniques...', likes: 34, createdAt: new Date().toISOString(), type: 'blog', title: 'Modern Surgery' },
+  { id: 'b3', authorId: '2', authorName: 'Dr. Sarah Connor', authorRole: UserRole.VET, content: 'Everything you need to know about canine parvovirus...', likes: 45, createdAt: new Date().toISOString(), type: 'blog', title: 'Prevention is Better' },
+  { id: 'b4', authorId: '2', authorName: 'Dr. Sarah Connor', authorRole: UserRole.VET, content: 'Latest trends in pet healthcare technology...', likes: 56, createdAt: new Date().toISOString(), type: 'blog', title: 'Pet Tech 2026' },
+  { id: 'b5', authorId: '2', authorName: 'Dr. Sarah Connor', authorRole: UserRole.VET, content: 'Effective strategies for managing pet allergies...', likes: 23, createdAt: new Date().toISOString(), type: 'blog', title: 'Allergy Management' },
+  { id: 'b6', authorId: '2', authorName: 'Dr. Sarah Connor', authorRole: UserRole.VET, content: 'Understanding animal behavior and communication...', likes: 89, createdAt: new Date().toISOString(), type: 'blog', title: 'Animal Whispering' },
 ];
 
 export const MOCK_JOBS: Job[] = [
-  { id: 'j1', title: 'Marketing Expert Pharma', organization: 'Narmada Hospital', location: 'Hybrid - Mumbai', description: 'Looking for an experienced marketer.', salary: 'Not Disclosed', experience: '3-7 years', type: 'Full-time', postedAt: new Date().toISOString() },
-  { id: 'j2', title: 'Senior Veterinarian', organization: 'Apollo Clinics', location: 'Bangalore', description: 'Experienced surgeon needed.', salary: '₹12L - ₹18L', experience: '5+ years', type: 'Full-time', postedAt: new Date().toISOString() },
-  { id: 'j3', title: 'Vet Assistant', organization: 'City Zoo', location: 'Delhi', description: 'Entry level position for exotic animals.', salary: '₹4L - ₹6L', experience: '0-2 years', type: 'Full-time', postedAt: new Date().toISOString() },
+  { id: 'j1', title: 'Marketing Expert Pharma', organization: 'Narmada Hospital', location: 'Hybrid - Mumbai', description: 'Looking for an experienced marketer.', salary: 'Not Disclosed', experience: '3-7 years', type: 'Full-time', postedAt: new Date().toISOString(), qualification: 'MBA' },
+  { id: 'j2', title: 'Senior Veterinarian', organization: 'Apollo Clinics', location: 'Bangalore', description: 'Experienced surgeon needed.', salary: '₹12L - ₹18L', experience: '5+ years', type: 'Full-time', postedAt: new Date().toISOString(), qualification: 'BVSc' },
+  { id: 'j3', title: 'Vet Assistant', organization: 'City Zoo', location: 'Delhi', description: 'Entry level position for exotic animals.', salary: '₹4L - ₹6L', experience: '0-2 years', type: 'Full-time', postedAt: new Date().toISOString(), qualification: 'Diploma' },
 ];
 
 export const MOCK_CONTESTS: Contest[] = [
   { id: 'q1', title: 'Small Animal Surgery Fundamentals', category: 'Surgery', status: 'upcoming', date: '2025-01-15', duration: '60 mins', prize: '₹15000 prize', participants: 847, price: 299, credits: '2 CEU Credits' },
   { id: 'q2', title: 'Emergency & Critical Care', category: 'Emergency', status: 'live', date: '2025-01-15', duration: '60 mins', prize: '₹15000 prize', participants: 1200, price: 299, credits: '1 CEU Credits' },
   { id: 'q3', title: 'Veterinary Pharmacology Mastery', category: 'Pharmacology', status: 'upcoming', date: '2025-02-01', duration: '60 mins', prize: '₹10000 prize', participants: 540, price: 299, credits: '2 CEU Credits' },
-  { id: 'q4', title: 'Large Animal Internal Medicine', category: 'Medicine', status: 'completed', date: '2024-12-20', duration: '60 mins', prize: '₹15000 prize', participants: 847, price: 299, credits: '2 CEU Credits' },
+  { id: 'q4', title: 'Large Animal Internal Medicine', category: 'Medicine', status: 'completed', date: '2026-12-20', duration: '60 mins', prize: '₹15000 prize', participants: 847, price: 299, credits: '2 CEU Credits' },
 ];
 
 // Helper to simulate API delay

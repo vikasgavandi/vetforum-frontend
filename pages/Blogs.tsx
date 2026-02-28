@@ -1,14 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { MOCK_POSTS } from '../services/mockDatabase';
-import { Post } from '../types';
-import { PenTool, ArrowUpRight, Search, BookOpen, Image as ImageIcon, X, Loader2, Edit3, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { Post } from '../types';
+import { API_BASE_URL } from '../src/config';
 import { generateBlogDraft } from '../services/geminiService';
-const API_URL = "https://vetforumindia.com/api/vetforumindia/v1/blogs";
+import { getUserAvatarUrl } from '../services/imageUtils';
+import { PenTool, ArrowUpRight, Search, BookOpen, Image as ImageIcon, X, Loader2, Edit3, Trash2 } from 'lucide-react';
+const API_URL = `${API_BASE_URL}/blogs`;
 
 export const Blogs: React.FC = () => {
   const { user } = useAuth();
-//   const [blogs, setBlogs] = useState<Post[]>(MOCK_POSTS.filter(p => p.type === 'blog'));
+  //   const [blogs, setBlogs] = useState<Post[]>(MOCK_POSTS.filter(p => p.type === 'blog'));
   const [blogs, setBlogs] = useState<Post[]>([]); // Start with empty array
   const [isLoading, setIsLoading] = useState(true); // Loading state
   const [editingId, setEditingId] = useState<number | null>(null); // New state for editing
@@ -21,7 +23,7 @@ export const Blogs: React.FC = () => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [selectedBlog, setSelectedBlog] = useState<any | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  
+
   // AI State
   const [aiTopic, setAiTopic] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -31,14 +33,15 @@ export const Blogs: React.FC = () => {
     if (!featuredImage) {
       return `https://images.unsplash.com/photo-1576201836106-db1758fd1c97?q=80&w=600&auto=format&fit=crop`;
     }
-    
+
     // If it's already a full URL (starts with http), return as is
     if (featuredImage.startsWith('http') || featuredImage.startsWith('data:')) {
       return featuredImage;
     }
-    
+
     // If it's just a filename, construct the full URL
-    return `https://vetforumindia.com/uploads/blogs/${featuredImage}`;
+    const baseUrl = API_BASE_URL.replace('/api/vetforumindia/v1', '');
+    return `${baseUrl}/uploads/blogs/${featuredImage}`;
   };
 
   // Auth helper
@@ -57,7 +60,7 @@ export const Blogs: React.FC = () => {
         setIsLoading(true);
         const response = await fetch(API_URL);
         if (!response.ok) throw new Error('Failed to fetch blogs');
-        
+
         const data = await response.json();
         // Assuming the API returns the array directly or in a 'data' property
         const blogPosts = Array.isArray(data) ? data : data.data || [];
@@ -95,23 +98,44 @@ export const Blogs: React.FC = () => {
 
     const tagsArray = blogTags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0);
 
-    const blogData = {
-      title: blogTitle,
-      subtitle: blogSubtitle,
-      content: blogContent,
-      featuredImage: selectedImage,
-      tags: tagsArray.length > 0 ? tagsArray : ["general"],
-      "excerpt": "Short excerpt",
-    };
+    const formData = new FormData();
+    formData.append('title', blogTitle);
+    formData.append('subtitle', blogSubtitle || '');
+    formData.append('content', blogContent);
+    formData.append('excerpt', 'Short excerpt');
+
+    // Append tags
+    if (tagsArray.length > 0) {
+      formData.append('tags', JSON.stringify(tagsArray));
+    } else {
+      formData.append('tags', JSON.stringify(["general"]));
+    }
+
+    // Append image file if selected
+    if (fileInputRef.current?.files?.[0]) {
+      formData.append('featuredImage', fileInputRef.current.files[0]);
+    } else if (selectedImage && selectedImage.startsWith('http')) {
+      // If it's an existing URL (editing without changing image), we might need to handle it or just not send it
+      // The backend only updates if featuredImage is present. sent as string if not file
+      formData.append('featuredImage', selectedImage);
+    } else if (selectedImage && selectedImage.startsWith('data:')) {
+      // Fallback for drag-drop or non-file-input sources if any (though we used file input)
+      formData.append('featuredImage', selectedImage);
+    }
 
     try {
       const url = editingId ? `${API_URL}/${editingId}` : API_URL;
       const method = editingId ? 'PUT' : 'POST';
-      
+
+      // Headers: Do NOT set Content-Type for FormData, browser does it with boundary
+      const headers = {
+        ...(user ? { 'Authorization': `Bearer ${localStorage.getItem('auth_token')}` } : {})
+      };
+
       const response = await fetch(url, {
         method,
-        headers: getAuthHeaders(),
-        body: JSON.stringify(blogData),
+        headers,
+        body: formData,
       });
 
       if (response.ok) {
@@ -139,7 +163,7 @@ export const Blogs: React.FC = () => {
       if (response.ok) {
         const fullBlog = await response.json();
         const blogData = fullBlog.data || fullBlog;
-        
+
         setEditingId(blogData.id);
         setBlogTitle(blogData.title);
         setBlogSubtitle(blogData.subtitle || '');
@@ -159,7 +183,7 @@ export const Blogs: React.FC = () => {
   const handleDelete = async (id: number) => {
     if (!window.confirm("Are you sure you want to delete this article?")) return;
     try {
-      const response = await fetch(`${API_URL}/${id}`, { 
+      const response = await fetch(`${API_URL}/${id}`, {
         method: 'DELETE',
         headers: getAuthHeaders()
       });
@@ -170,20 +194,20 @@ export const Blogs: React.FC = () => {
         const error = await response.json();
         alert(error.error || "Delete failed");
       }
-    } catch (err) { 
-      alert("Delete failed"); 
+    } catch (err) {
+      alert("Delete failed");
     }
   };
 
   const resetForm = () => {
-        setIsCreating(false);
-        setEditingId(null);
-        setBlogTitle('');
-        setBlogSubtitle('');
-        setBlogTags('');
-        setBlogContent('');
-        setSelectedImage(null);
-    };
+    setIsCreating(false);
+    setEditingId(null);
+    setBlogTitle('');
+    setBlogSubtitle('');
+    setBlogTags('');
+    setBlogContent('');
+    setSelectedImage(null);
+  };
 
   const handleBlogClick = (blog: any) => {
     setSelectedBlog(blog);
@@ -218,14 +242,14 @@ export const Blogs: React.FC = () => {
               }}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
-            <button 
+            <button
               onClick={() => setSelectedBlog(null)}
               className="absolute top-4 left-4 bg-white/20 hover:bg-white/30 text-white p-2 rounded-full backdrop-blur-sm transition-colors"
             >
               <X size={20} />
             </button>
             {canEditBlog(selectedBlog) && (
-              <button 
+              <button
                 onClick={() => {
                   setSelectedBlog(null);
                   setEditingId(selectedBlog.id);
@@ -270,8 +294,8 @@ export const Blogs: React.FC = () => {
             {/* Author & Date */}
             <div className="flex items-center gap-4 mb-8 pb-6 border-b border-slate-100">
               <div className="w-12 h-12 rounded-full bg-slate-200 flex items-center justify-center text-lg font-bold text-slate-600 border border-slate-300 overflow-hidden">
-                {selectedBlog.author?.profilePhoto ? (
-                  <img src={selectedBlog.author.profilePhoto} className="w-full h-full object-cover" />
+                {selectedBlog.author && getUserAvatarUrl(selectedBlog.author) ? (
+                  <img src={getUserAvatarUrl(selectedBlog.author)!} className="w-full h-full object-cover" />
                 ) : (
                   selectedBlog.author?.firstName?.charAt(0) || 'A'
                 )}
@@ -303,238 +327,238 @@ export const Blogs: React.FC = () => {
   }
 
   return (
-        <div className="space-y-8">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-                        Veterinary Insights <BookOpen className="text-green-600" size={24} />
-                    </h1>
-                    <p className="text-slate-500 mt-1">Read expert articles or share your own knowledge.</p>
-                </div>
-                <button
-                    onClick={() => setIsCreating(!isCreating)}
-                    className="mt-4 md:mt-0 px-6 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium shadow-lg shadow-green-600/20 transition-all flex items-center gap-2"
-                >
-                    <PenTool size={18} /> Write Article
-                </button>
-            </div>
+    <div className="space-y-8">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+            Veterinary Insights <BookOpen className="text-green-600" size={24} />
+          </h1>
+          <p className="text-slate-500 mt-1">Read expert articles or share your own knowledge.</p>
+        </div>
+        <button
+          onClick={() => setIsCreating(!isCreating)}
+          className="mt-4 md:mt-0 px-6 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium shadow-lg shadow-green-600/20 transition-all flex items-center gap-2"
+        >
+          <PenTool size={18} /> Write Article
+        </button>
+      </div>
 
-            {isCreating && (
+      {isCreating && (
         <div className="bg-white p-8 rounded-2xl shadow-lg border border-slate-200 animate-in fade-in slide-in-from-top-4">
-            <h3 className="text-xl font-bold text-slate-800 mb-6 border-b border-slate-100 pb-4">Draft New Article</h3>
-            
-            {/* AI Assistant */}
-            <div className="mb-6 p-5 bg-purple-50 rounded-xl border border-purple-100">
-                <label className="block text-xs font-bold text-purple-700 uppercase mb-3 flex items-center gap-2">
-                    <span className="bg-purple-200 text-purple-800 p-1 rounded">AI</span> Writing Assistant
-                </label>
-                <div className="flex gap-2">
-                    <input 
-                        type="text" 
-                        placeholder="Enter a topic (e.g., 'Diabetes management in older cats')" 
-                        className="flex-1 px-4 py-3 text-sm border border-purple-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white"
-                        value={aiTopic}
-                        onChange={(e) => setAiTopic(e.target.value)}
-                    />
-                    <button 
-                        onClick={handleAIGenerate}
-                        disabled={isGenerating || !aiTopic}
-                        className="px-6 py-3 bg-purple-600 text-white text-sm rounded-lg font-bold hover:bg-purple-700 disabled:opacity-70 flex items-center shadow-md shadow-purple-600/20 transition-all"
-                    >
-                        {isGenerating ? (
-                            <span className="flex items-center gap-2"><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Writing...</span>
-                        ) : (
-                            <><PenTool size={16} className="mr-2"/> Generate Draft</>
-                        )}
-                    </button>
-                </div>
-                <p className="text-xs text-purple-600 mt-2">AI can draft a structured article for you to edit.</p>
+          <h3 className="text-xl font-bold text-slate-800 mb-6 border-b border-slate-100 pb-4">Draft New Article</h3>
+
+          {/* AI Assistant */}
+          <div className="mb-6 p-5 bg-purple-50 rounded-xl border border-purple-100">
+            <label className="block text-xs font-bold text-purple-700 uppercase mb-3 flex items-center gap-2">
+              <span className="bg-purple-200 text-purple-800 p-1 rounded">AI</span> Writing Assistant
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Enter a topic (e.g., 'Diabetes management in older cats')"
+                className="flex-1 px-4 py-3 text-sm border border-purple-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white"
+                value={aiTopic}
+                onChange={(e) => setAiTopic(e.target.value)}
+              />
+              <button
+                onClick={handleAIGenerate}
+                disabled={isGenerating || !aiTopic}
+                className="px-6 py-3 bg-purple-600 text-white text-sm rounded-lg font-bold hover:bg-purple-700 disabled:opacity-70 flex items-center shadow-md shadow-purple-600/20 transition-all"
+              >
+                {isGenerating ? (
+                  <span className="flex items-center gap-2"><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Writing...</span>
+                ) : (
+                  <><PenTool size={16} className="mr-2" /> Generate Draft</>
+                )}
+              </button>
+            </div>
+            <p className="text-xs text-purple-600 mt-2">AI can draft a structured article for you to edit.</p>
+          </div>
+
+          <form onSubmit={handleCreateBlog} className="space-y-6">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Article Title</label>
+              <input
+                type="text"
+                required
+                value={blogTitle}
+                onChange={(e) => setBlogTitle(e.target.value)}
+                className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none font-medium"
+                placeholder="Enter a catchy title..."
+              />
             </div>
 
-            <form onSubmit={handleCreateBlog} className="space-y-6">
-                <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-1">Article Title</label>
-                    <input 
-                        type="text"
-                        required
-                        value={blogTitle}
-                        onChange={(e) => setBlogTitle(e.target.value)}
-                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none font-medium"
-                        placeholder="Enter a catchy title..."
-                    />
-                </div>
-                
-                <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-1">Subtitle</label>
-                    <input 
-                        type="text"
-                        value={blogSubtitle}
-                        onChange={(e) => setBlogSubtitle(e.target.value)}
-                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none"
-                        placeholder="Brief description of your article..."
-                    />
-                </div>
-                
-                <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-1">Tags</label>
-                    <input 
-                        type="text"
-                        value={blogTags}
-                        onChange={(e) => setBlogTags(e.target.value)}
-                        className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none"
-                        placeholder="Enter tags separated by commas (e.g., surgery, cats, emergency)"
-                    />
-                </div>
-                
-                {/* Cover Image Upload */}
-                <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-2">Cover Image</label>
-                    <input 
-                        type="file" 
-                        ref={fileInputRef}
-                        hidden
-                        accept="image/*"
-                        onChange={handleImageSelect}
-                    />
-                    {!selectedImage ? (
-                        <div 
-                            onClick={() => fileInputRef.current?.click()}
-                            className="w-full h-32 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center text-slate-400 cursor-pointer hover:border-green-500 hover:text-green-600 transition-colors bg-slate-50"
-                        >
-                            <ImageIcon size={24} className="mb-2"/>
-                            <span className="text-sm font-medium">Click to upload cover image</span>
-                        </div>
-                    ) : (
-                        <div className="relative w-full h-64 rounded-xl overflow-hidden group">
-                            <img src={selectedImage} alt="Cover Preview" className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors"></div>
-                            <button 
-                                type="button"
-                                onClick={handleRemoveImage}
-                                className="absolute top-4 right-4 bg-white/20 hover:bg-red-500 text-white p-2 rounded-full backdrop-blur-sm transition-colors"
-                            >
-                                <X size={20} />
-                            </button>
-                        </div>
-                    )}
-                </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Subtitle</label>
+              <input
+                type="text"
+                value={blogSubtitle}
+                onChange={(e) => setBlogSubtitle(e.target.value)}
+                className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none"
+                placeholder="Brief description of your article..."
+              />
+            </div>
 
-                <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-1">Content</label>
-                    <textarea 
-                        className="w-full p-4 border border-slate-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none h-64 resize-y leading-relaxed"
-                        placeholder="Write your article content here..."
-                        value={blogContent}
-                        onChange={(e) => setBlogContent(e.target.value)}
-                        required
-                    />
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Tags</label>
+              <input
+                type="text"
+                value={blogTags}
+                onChange={(e) => setBlogTags(e.target.value)}
+                className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none"
+                placeholder="Enter tags separated by commas (e.g., surgery, cats, emergency)"
+              />
+            </div>
+
+            {/* Cover Image Upload */}
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Cover Image</label>
+              <input
+                type="file"
+                ref={fileInputRef}
+                hidden
+                accept="image/*"
+                onChange={handleImageSelect}
+              />
+              {!selectedImage ? (
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full h-32 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center text-slate-400 cursor-pointer hover:border-green-500 hover:text-green-600 transition-colors bg-slate-50"
+                >
+                  <ImageIcon size={24} className="mb-2" />
+                  <span className="text-sm font-medium">Click to upload cover image</span>
                 </div>
-                <div className="flex justify-end space-x-3 pt-4 border-t border-slate-100">
-                    <div>
-                        {editingId && (
-                            <button 
-                                type="button" 
-                                onClick={() => handleDelete(editingId)}
-                                className="px-4 py-2.5 text-red-600 hover:bg-red-50 rounded-lg font-medium flex items-center gap-2 transition-colors"
-                            >
-                                <Trash2 size={18} /> Delete Permanently
-                            </button>
-                        )}
-                    </div>
-                    <button type="button" onClick={() => resetForm()} className="px-6 py-2.5 text-slate-600 hover:bg-slate-100 rounded-lg font-medium transition-colors">Cancel</button>
-                    <button type="submit" className="px-8 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 font-bold shadow-md shadow-green-600/20 transition-all">{editingId ? 'Update Article' : 'Publish Article'}</button>
+              ) : (
+                <div className="relative w-full h-64 rounded-xl overflow-hidden group">
+                  <img src={selectedImage} alt="Cover Preview" className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors"></div>
+                  <button
+                    type="button"
+                    onClick={handleRemoveImage}
+                    className="absolute top-4 right-4 bg-white/20 hover:bg-red-500 text-white p-2 rounded-full backdrop-blur-sm transition-colors"
+                  >
+                    <X size={20} />
+                  </button>
                 </div>
-            </form>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Content</label>
+              <textarea
+                className="w-full p-4 border border-slate-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none h-64 resize-y leading-relaxed"
+                placeholder="Write your article content here..."
+                value={blogContent}
+                onChange={(e) => setBlogContent(e.target.value)}
+                required
+              />
+            </div>
+            <div className="flex justify-end space-x-3 pt-4 border-t border-slate-100">
+              <div>
+                {editingId && (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(editingId)}
+                    className="px-4 py-2.5 text-red-600 hover:bg-red-50 rounded-lg font-medium flex items-center gap-2 transition-colors"
+                  >
+                    <Trash2 size={18} /> Delete Permanently
+                  </button>
+                )}
+              </div>
+              <button type="button" onClick={() => resetForm()} className="px-6 py-2.5 text-slate-600 hover:bg-slate-100 rounded-lg font-medium transition-colors">Cancel</button>
+              <button type="submit" className="px-8 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 font-bold shadow-md shadow-green-600/20 transition-all">{editingId ? 'Update Article' : 'Publish Article'}</button>
+            </div>
+          </form>
         </div>
       )}
 
-            {/* Loading & Error States */}
-            {isLoading && (
-                <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-                    <Loader2 className="animate-spin mb-2" size={32} />
-                    <p>Fetching the latest articles...</p>
+      {/* Loading & Error States */}
+      {isLoading && (
+        <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+          <Loader2 className="animate-spin mb-2" size={32} />
+          <p>Fetching the latest articles...</p>
+        </div>
+      )}
+
+      {error && <div className="p-4 bg-red-50 text-red-600 rounded-xl text-center">{error}</div>}
+
+      {/* Blog Grid - Mapping the Backend Response */}
+      {!isLoading && !error && !isCreating && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {blogs.map((post) => (
+            <div key={post.id} onClick={() => handleBlogClick(post)} className="group bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full cursor-pointer">
+              <div className="h-48 overflow-hidden bg-slate-100 relative">
+                <img
+                  src={getImageUrl(post.featuredImage)}
+                  alt={post.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  onError={(e) => {
+                    e.currentTarget.src = `https://images.unsplash.com/photo-1576201836106-db1758fd1c97?q=80&w=600&auto=format&fit=crop`;
+                  }}
+                />
+                <div className="absolute top-4 left-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-teal-700 shadow-sm uppercase tracking-wide">
+                  {post.tags?.[0] || 'Medical'}
                 </div>
-            )}
+              </div>
 
-            {error && <div className="p-4 bg-red-50 text-red-600 rounded-xl text-center">{error}</div>}
+              <div className="p-6 flex-1 flex flex-col">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-xs text-slate-400 font-medium">
+                    {new Date(post.publishedAt || post.createdAt).toLocaleDateString()}
+                  </span>
+                  <span className="w-1 h-1 bg-slate-300 rounded-full"></span>
+                  <span className="text-xs text-slate-400 font-medium">{post.readTime} min read</span>
+                </div>
 
-            {/* Blog Grid - Mapping the Backend Response */}
-            {!isLoading && !error && !isCreating && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {blogs.map((post) => (
-                        <div key={post.id} onClick={() => handleBlogClick(post)} className="group bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full cursor-pointer">
-                            <div className="h-48 overflow-hidden bg-slate-100 relative">
-                                <img
-                                    src={getImageUrl(post.featuredImage)}
-                                    alt={post.title}
-                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                    onError={(e) => {
-                                      e.currentTarget.src = `https://images.unsplash.com/photo-1576201836106-db1758fd1c97?q=80&w=600&auto=format&fit=crop`;
-                                    }}
-                                />
-                                <div className="absolute top-4 left-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-teal-700 shadow-sm uppercase tracking-wide">
-                                    {post.tags?.[0] || 'Medical'}
-                                </div>
-                            </div>
+                <h3 className="text-xl font-bold text-slate-900 mb-3 group-hover:text-green-600 transition-colors line-clamp-2">
+                  {post.title}
+                </h3>
 
-                            <div className="p-6 flex-1 flex flex-col">
-                                <div className="flex items-center gap-2 mb-3">
-                                    <span className="text-xs text-slate-400 font-medium">
-                                        {new Date(post.publishedAt || post.createdAt).toLocaleDateString()}
-                                    </span>
-                                    <span className="w-1 h-1 bg-slate-300 rounded-full"></span>
-                                    <span className="text-xs text-slate-400 font-medium">{post.readTime} min read</span>
-                                </div>
+                <p className="text-slate-500 text-sm line-clamp-3 mb-6 leading-relaxed flex-1">
+                  {post.subtitle || post.excerpt}
+                </p>
 
-                                <h3 className="text-xl font-bold text-slate-900 mb-3 group-hover:text-green-600 transition-colors line-clamp-2">
-                                    {post.title}
-                                </h3>
-
-                                <p className="text-slate-500 text-sm line-clamp-3 mb-6 leading-relaxed flex-1">
-                                    {post.subtitle || post.excerpt}
-                                </p>
-
-                                <div className="flex items-center justify-between pt-4 border-t border-slate-100 mt-auto">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-6 h-6 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600 border border-slate-300 overflow-hidden">
-                                            {post.author?.profilePhoto ? (
-                                                <img src={post.author.profilePhoto} className="w-full h-full object-cover" />
-                                            ) : (
-                                                post.author?.firstName?.charAt(0) || 'A'
-                                            )}
-                                        </div>
-                                        <span className="text-xs font-medium text-slate-700 truncate max-w-[100px]">
-                                            {post.author?.firstName} {post.author?.lastName}
-                                        </span>
-                                    </div>
-                                    {/* <span className="flex items-center text-green-600 text-xs font-bold group-hover:translate-x-1 transition-transform">
+                <div className="flex items-center justify-between pt-4 border-t border-slate-100 mt-auto">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600 border border-slate-300 overflow-hidden">
+                      {post.author && getUserAvatarUrl(post.author) ? (
+                        <img src={getUserAvatarUrl(post.author)!} className="w-full h-full object-cover" />
+                      ) : (
+                        post.author?.firstName?.charAt(0) || 'A'
+                      )}
+                    </div>
+                    <span className="text-xs font-medium text-slate-700 truncate max-w-[100px]">
+                      {post.author?.firstName} {post.author?.lastName}
+                    </span>
+                  </div>
+                  {/* <span className="flex items-center text-green-600 text-xs font-bold group-hover:translate-x-1 transition-transform">
                                         Read More <ArrowUpRight size={14} className="ml-1" />
                                     </span> */}
 
-                                    {canEditBlog(post) && (
-                                        <button 
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleEditInitiation(post);
-                                            }}
-                                            className="p-2 text-green-600 hover:bg-green-50 rounded-lg flex items-center gap-1 text-xs font-bold transition-colors"
-                                        >
-                                            <Edit3 size={16} /> Edit
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    ))}
+                  {canEditBlog(post) && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEditInitiation(post);
+                      }}
+                      className="p-2 text-green-600 hover:bg-green-50 rounded-lg flex items-center gap-1 text-xs font-bold transition-colors"
+                    >
+                      <Edit3 size={16} /> Edit
+                    </button>
+                  )}
                 </div>
-            )}
-    {!isLoading && blogs.length === 0 && !error && (
-       <div className="text-center py-20 bg-white rounded-2xl border border-dashed border-slate-300">
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {!isLoading && blogs.length === 0 && !error && (
+        <div className="text-center py-20 bg-white rounded-2xl border border-dashed border-slate-300">
           <BookOpen size={48} className="mx-auto text-slate-300 mb-4" />
           <h3 className="text-lg font-bold text-slate-700">No Articles Yet</h3>
           <p className="text-slate-500">Be the first to publish an article on the platform.</p>
-       </div>
-    )}
         </div>
-    );
+      )}
+    </div>
+  );
 };

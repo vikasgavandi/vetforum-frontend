@@ -1,7 +1,9 @@
-declare module "*.svg" {
-  const content: any;
-  export default content;
-}
+// Image module declarations
+declare module "*.svg";
+declare module "*.png";
+declare module "*.jpg";
+declare module "*.jpeg";
+declare module "*.gif";
 
 export enum UserRole {
   USER = 'user',
@@ -31,6 +33,8 @@ export interface User {
   lastName: string;
   email: string;
   role: UserRole;
+  isAdmin?: boolean;
+  isVeterinarian?: boolean;
   avatar?: string;
   
   // Common Profile Fields
@@ -66,6 +70,13 @@ export interface User {
   // Official Specific
   vetRegNo?: string;
   documentUrl?: string; // Proof of being a vet
+  approvalStatus?: 'pending' | 'approved' | 'rejected';
+  documents?: {
+    id: number;
+    documentPath: string;
+    documentName: string;
+    documentType: string;
+  }[];
 }
 
 export interface Consultation {
@@ -105,6 +116,7 @@ export interface Job {
   experience?: string;
   type: 'Full-time' | 'Part-time' | 'Contract';
   postedAt: string;
+  contactEmail?: string;
 }
 
 export interface QuizOption {
@@ -137,4 +149,41 @@ export interface ChatMessage {
   role: 'user' | 'model';
   text: string;
   timestamp: number;
+}
+
+export interface Announcement {
+  id: number;
+  title: string;
+  description: string;
+  eventDate?: string;
+  photo?: string;
+  link?: string;
+  isActive: boolean;
+  priority: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Webinar {
+  id: number;
+  topic: string;
+  speakerName: string;
+  dateTime?: string;
+  registrationFees: string;
+  paymentLink?: string;
+  isLive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WebinarRegistration {
+  id: number;
+  webinarId: number;
+  name: string;
+  email: string;
+  phone: string;
+  jobTitle?: string;
+  organization?: string;
+  consentGiven: boolean;
+  createdAt?: string;
 }
